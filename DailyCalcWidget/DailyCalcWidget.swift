@@ -170,12 +170,14 @@ private struct RingView: View {
                     VStack(spacing: -size * 0.07) {
                         Text(numbers.monthWhole)
                             .font(.system(size: size * 0.25, weight: .medium))
+                            .frame(width: size * 0.54)
                         Text(numbers.todayWhole)
                             .font(.system(size: size * 0.38, weight: .heavy))
+                            .frame(width: size * 0.64)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
-                    .frame(width: size * 0.68)
+                    .offset(y: size * 0.015)
                     .privacySensitive()
                 } else {
                     Image(systemName: "plus").font(.title2)
