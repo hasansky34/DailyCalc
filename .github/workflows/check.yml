@@ -5,30 +5,25 @@ on:
 jobs:
   check:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - name: Build and photograph
+      - name: Tap through the app
         run: |
           set +e
           xcodebuild -project DailyCalc.xcodeproj -target DailyCalc -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/build" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning:|BUILD"
-          DEV=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
-          echo "device $DEV"
-          ID=com.dailycalc.k7m3x9; mkdir shots
-          xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b | tail -1
-          xcrun simctl install $DEV build/Debug-iphonesimulator/DailyCalc.app
-          go() { xcrun simctl terminate $DEV $ID 2>/dev/null; SIMCTL_CHILD_TAB=$2 SIMCTL_CHILD_SHEET=$3 xcrun simctl launch $DEV $ID -AppleLocale it_IT -AppleLanguages "(en)"; sleep ${4:-6}; xcrun simctl io $DEV screenshot shots/$1.png; }
-          go 01-setup "" "" 25
-          DATA=$(xcrun simctl get_app_container $DEV $ID data); ROOT=$(echo "$DATA" | sed 's#/Containers/.*##')
-          put() { xcrun simctl terminate $DEV $ID 2>/dev/null; find "$ROOT" -name ledger.json -delete; mkdir -p "$DATA/Documents"; cp check/$1.json "$DATA/Documents/ledger.json"; }
-          put ledger
-          go 02-today "" ""; go 03-history history ""; go 04-goals goals ""; go 05-add "" add 8; go 06-split "" split; go 07-leftover "" leftover; go 08-settings "" settings
-          put empty; go 09-empty "" ""; go 10-goals-empty goals ""
-          put over; go 11-over "" ""
-          xcrun simctl ui $DEV appearance dark; put ledger; go 12-dark "" ""
-          xcrun simctl ui $DEV appearance light; xcrun simctl ui $DEV content_size accessibility-extra-large; go 13-large "" ""; go 14-large-add "" split
-          find ~/Library/Logs/DiagnosticReports -name 'DailyCalc*.ips' | while read f; do echo "CRASH $f"; head -c 2500 "$f"; done
-          ls shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: shots, path: shots }
+          which xcodegen || brew install -q xcodegen 2>&1 | tail -1
+          (cd check && xcodegen -q); ls check
+          xcrun simctl list devices available | grep -E "iPhone" 
+          ID=com.dailycalc.k7m3x9
+          run() { # device, tests...
+            local DEV=$1; shift; local ONLY=""; for t in "$@"; do ONLY="$ONLY -only-testing:Check/CheckTests/$t"; done
+            xcodebuild test -project check/Check.xcodeproj -scheme Check -destination "id=$DEV" $ONLY 2>&1 | grep -E "CHK |error:|Test Case.*(passed|failed)|TEST (SUCC|FAIL)" | sed 's/^.*CHK /CHK /'; }
+          pick() { xcrun simctl list devices available | grep -E "$1" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}"; }
+          prep() { xcrun simctl boot $1; xcrun simctl bootstatus $1 -b | tail -1; xcrun simctl install $1 build/Debug-iphonesimulator/DailyCalc.app; }
+          fill() { xcrun simctl terminate $1 $ID 2>/dev/null; D=$(xcrun simctl get_app_container $1 $ID data); find "$(echo "$D" | sed 's#/Containers/.*##')" -name ledger.json -delete; mkdir -p "$D/Documents"; python3 check/fixture.py "$D/Documents/ledger.json"; }
+          A=$(pick "iPhone 18 Pro \("); [ -z "$A" ] && A=$(pick "iPhone 17 Pro \("); echo "big $A"; prep $A
+          run $A test1Welcome; fill $A; run $A test2Walk; run $A test3Dark test4LargeText
+          B=$(pick "iPhone (SE|16e|17e|13 mini)"); [ -z "$B" ] || { echo "small $B"; prep $B; fill $B; run $B test2Walk; }
+          find ~/Library/Logs/DiagnosticReports -name 'DailyCalc*.ips' | while read f; do echo "CRASH $f"; head -c 3000 "$f"; done
+          echo CHECK-END

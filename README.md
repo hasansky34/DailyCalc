@@ -22,19 +22,26 @@ Sign it with your own developer account and App Groups turned on. Without an App
 
 ## Set it up on your iPhone
 
-1. Open Daily Calc, enter your limits and allow notifications. Amounts are in euros unless you pick another currency.
+1. Open Daily Calc, enter your monthly limit and allow notifications. Amounts are in euros unless you pick another currency.
 2. Follow the Apple Pay steps that the app shows. You can find them again in Settings.
 3. Hold your Lock Screen, tap **Customize**, choose the Lock Screen, tap the area below the clock and add **Daily Calc**.
 
 ## The rules it follows
 
-- **Left today** is today's limit, plus or minus what carried over, minus what counts today.
-- **A split purchase** is divided into equal parts, starting on the day you bought it. Cents that don't divide go to the first days.
-- **Leftover money** is added to the next day, unless you spread it or put it into a goal.
-- **The month** counts each part of a split purchase in the month it falls in, including parts still to come.
-- **The pace warning** comes when at least a quarter of the monthly limit is spent and that is 10 points ahead of the calendar. It comes at most once a week.
-- **Goal money** was left over from earlier days, so spending it doesn't count towards the daily or monthly limit.
-- **New limits** start on the day you change them.
+- **The daily limit** is worked out each morning: what's left of the month divided by the days left, today included.
+- **Left today** is that limit minus what counts today. Spending less or more than the limit raises or lowers all the days after it.
+- **A split purchase** is divided into equal parts, starting on the day you bought it. Cents that don't divide go to the first days. Each part counts in the month it falls in.
+- **Extra money** waits in its own pot and passes from month to month. When a day goes over, the pot pays the difference. What it pays still counts in the month.
+- **At the end of the month**, what's left becomes extra money and the new month starts at the full amount.
+- **Goals** are filled from History: open a finished day and save what was left. That money leaves the month.
+- **The month alert** comes once, when 70% of the monthly limit is spent.
+- **A new monthly limit** starts on the day you change it.
+
+## What the screens show
+
+- **Today:** a slim outer ring for the month, a wide inner ring for today, both amounts in the middle, and a graph of the last 7 days. The background turns warm when you go over.
+- **History:** one bar for every day of the month. Swipe for earlier months and tap a day to open it.
+- **Goals:** a card with a ring for each thing you save for.
 
 ## Where things are
 

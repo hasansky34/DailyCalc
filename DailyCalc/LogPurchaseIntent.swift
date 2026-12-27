@@ -32,7 +32,7 @@ enum LogPurchaseError: Error, CustomLocalizedStringResourceConvertible {
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
-        case .notReady: "Open Daily Calc and set your limits first."
+        case .notReady: "Open Daily Calc and set your limit first."
         case .notSaved: "The purchase couldn’t be saved. Add it in Daily Calc."
         }
     }

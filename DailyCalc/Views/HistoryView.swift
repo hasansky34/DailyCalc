@@ -1,62 +1,130 @@
 import SwiftUI
 
 struct HistoryView: View {
-    private struct MonthGroup {
-        var month: Month
-        var days: [DaySummary]
-    }
-
     @Environment(AppModel.self) private var model
+    @State private var path: [Day] = []
+    @State private var shown: Month?
     let ledger: Ledger
-    @State private var search = ""
 
     init(ledger: Ledger) {
         self.ledger = ledger
+        _shown = State(initialValue: AppModel.shared.today.month)
     }
 
     var body: some View {
-        NavigationStack {
+        let days = Dictionary(grouping: ledger.days(through: model.today)) { $0.day.month }
+
+        NavigationStack(path: $path) {
             List {
-                if search.isEmpty {
-                    ForEach(months, id: \.month) { group in
-                        Section {
-                            ForEach(group.days, id: \.day) { day in
-                                NavigationLink(value: day.day) { row(day) }
-                            }
-                        } header: {
-                            AmountRow {
-                                Text(group.month.nameWithYear)
-                            } trailing: {
-                                Text(total(group.month)).fontWeight(.regular)
-                            }
-                        }
+                Section { graph(days) }
+                    .listRowBackground(Color.card)
+
+                Section {
+                    ForEach((days[month] ?? []).reversed(), id: \.day) { day in
+                        NavigationLink(value: day.day) { row(day) }
                     }
-                } else {
-                    ForEach(matches) { purchase in
-                        Button {
-                            model.open(.purchase(purchase.id))
-                        } label: {
-                            LabeledContent {
-                                Text(currency.string(purchase.amount)).monospacedDigit()
-                            } label: {
-                                Text(purchase.displayName)
-                                Text(purchase.day.name(today: model.today))
-                            }
-                            .foregroundStyle(Color.primary)
-                        }
+                }
+                .listRowBackground(Color.card)
+            }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(12)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .heroPage("History")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SearchView(ledger: ledger)
+                    } label: {
+                        Label("Search", systemImage: "magnifyingglass")
                     }
                 }
             }
-            .overlay {
-                if !search.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: search) }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("History")
-            .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Shops")
         }
     }
+
+    // MARK: The month
+
+    private func graph(_ days: [Month: [DaySummary]]) -> some View {
+        let summary = ledger.summary(of: month, today: model.today)
+        let months = days.keys.sorted()
+
+        return VStack(spacing: 12) {
+            HStack {
+                step("Earlier month", "chevron.left", to: months.last { $0 < month })
+                Spacer()
+                Text(month.nameWithYear).font(.headline)
+                Spacer()
+                step("Later month", "chevron.right", to: months.first { $0 > month })
+            }
+            VStack(spacing: 2) {
+                Text(currency.string(summary.spent))
+                    .font(.title.weight(.semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
+                Text(details(summary))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .accessibilityElement(children: .combine)
+
+            // Swipe for the other months.
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(months, id: \.self) { month in
+                        DayChart(
+                            days: days[month] ?? [], places: month.firstDay...month.lastDay, today: model.today,
+                            currency: currency, style: .month, expected: expected(in: month)
+                        ) { path.append($0) }
+                            .padding(.top, 6)
+                            .containerRelativeFrame(.horizontal)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $shown)
+            .defaultScrollAnchor(.trailing)
+            .frame(height: 190)
+
+            AmountRow {
+                Text("Tap a day to open it")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } trailing: {
+                ChartKey(showsOver: (days[month] ?? []).contains { $0.left < 0 })
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func step(_ title: LocalizedStringKey, _ image: String, to target: Month?) -> some View {
+        Button {
+            withAnimation { shown = target ?? shown }
+        } label: {
+            Label(title, systemImage: image)
+                .labelStyle(.iconOnly)
+                .fontWeight(.semibold)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(target == nil)
+    }
+
+    private func details(_ summary: MonthSummary) -> String {
+        let spent = "spent of \(currency.string(summary.limit))"
+        return summary.saved > 0 ? "\(spent), \(currency.string(summary.saved)) saved for goals" : spent
+    }
+
+    private func expected(in month: Month) -> Int? {
+        let today = model.today
+        return month == today.month && today < month.lastDay ? ledger.summary(of: today + 1).limit : nil
+    }
+
+    // MARK: The days
 
     private func row(_ day: DaySummary) -> some View {
         LabeledContent {
@@ -67,29 +135,68 @@ struct HistoryView: View {
                 .foregroundStyle(day.left < 0 ? Color.overLimit : Color.secondary)
         } label: {
             Text(day.day.name(today: model.today))
-            Text("\(currency.string(day.spent)) spent")
+            Text(subtitle(day))
         }
     }
 
-    private var months: [MonthGroup] {
-        let days = ledger.days(through: model.today)
-        return Dictionary(grouping: days) { $0.day.month }
-            .map { MonthGroup(month: $0.key, days: Array($0.value.reversed())) }
-            .sorted { $0.month > $1.month }
+    private func subtitle(_ day: DaySummary) -> String {
+        let added = ledger.moneyAdded(on: day.day).reduce(0) { $0 + $1.amount }
+        let spent = "\(currency.string(day.spent)) spent"
+        return added > 0 ? "\(spent), \(currency.string(added)) added" : spent
     }
 
-    private func total(_ month: Month) -> String {
-        let summary = ledger.summary(of: month, today: model.today)
-        return "\(currency.string(summary.spent)) of \(currency.string(summary.limit))"
+    private var month: Month { shown ?? model.today.month }
+    private var currency: Currency { ledger.currency }
+}
+
+/// Finds purchases by the name of the shop.
+private struct SearchView: View {
+    @Environment(AppModel.self) private var model
+    @State private var search = ""
+    @State private var isSearching = true
+    let ledger: Ledger
+
+    init(ledger: Ledger) {
+        self.ledger = ledger
     }
 
+    var body: some View {
+        List {
+            Section {
+                ForEach(matches) { purchase in
+                    Button {
+                        model.open(.purchase(purchase.id))
+                    } label: {
+                        LabeledContent {
+                            Text(ledger.currency.string(purchase.amount)).monospacedDigit()
+                        } label: {
+                            Text(purchase.displayName)
+                            Text(purchase.day.name(today: model.today))
+                        }
+                        .foregroundStyle(Color.primary)
+                    }
+                }
+            }
+            .listRowBackground(Color.card)
+        }
+        .overlay {
+            if !search.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: search) }
+        }
+        .listStyle(.insetGrouped)
+        .softPage()
+        .navigationTitle("Search")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $search, isPresented: $isSearching,
+            placement: .navigationBarDrawer(displayMode: .always), prompt: "Shops")
+    }
+
+    /// Everything, newest first, until you type a name.
     private var matches: [Purchase] {
         ledger.purchases
-            .filter { $0.shop.localizedStandardContains(search) }
+            .filter { search.isEmpty || $0.shop.localizedStandardContains(search) }
             .sorted { ($0.day, $0.addedAt) > ($1.day, $1.addedAt) }
     }
-
-    private var currency: Currency { ledger.currency }
 }
 
 /// How one day's number came about.
@@ -104,27 +211,48 @@ struct DayView: View {
 
         List {
             Section {
+                HStack(spacing: 16) {
+                    MoneyRing(fraction: share(summary.left, of: summary.available), lineWidth: 9)
+                        .frame(width: 72, height: 72)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(summary.left < 0 ? "Over the limit" : "Left")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(ledger.currency.string(abs(summary.left)))
+                            .font(.title.weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
+                    }
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
                 amountRow("Limit", summary.limit)
-                if summary.carriedIn != 0 { amountRow("From the day before", summary.carriedIn, signed: true) }
-                if summary.spreadIn > 0 { amountRow("Spread from earlier", summary.spreadIn, signed: true) }
                 if summary.returned > 0 { amountRow("Back from goals", summary.returned, signed: true) }
+                if summary.fromExtra > 0 { amountRow("From extra money", summary.fromExtra, signed: true) }
                 amountRow("Spent", -summary.spent)
-                amountRow("Left", summary.left).fontWeight(.semibold)
             }
+            .listRowBackground(Color.card)
             if !parts.isEmpty {
                 Section("Purchases") {
                     ForEach(parts) { PartRow(part: $0, currency: ledger.currency) }
                 }
+                .listRowBackground(Color.card)
             }
+            AddedMoneySection(day: day, ledger: ledger)
             if day < model.today && summary.left != 0 {
                 Section("What happened to it") {
                     Text(outcome(summary))
                     if summary.left > 0 && ledger.canChangeDecision(for: day) {
-                        Button("Change") { model.open(.leftover(day)) }
+                        Button("Save it for a goal") { model.open(.leftover(day)) }
                     }
                 }
+                .listRowBackground(Color.card)
             }
         }
+        .listStyle(.insetGrouped)
+        .softPage()
         .navigationTitle(day.name(today: model.today))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -137,16 +265,13 @@ struct DayView: View {
 
     private func outcome(_ summary: DaySummary) -> String {
         let currency = ledger.currency
-        guard summary.left > 0 else { return "The minus carried over to the next day." }
-        guard let decision = ledger.decision(for: day) else { return "It was added to the next day." }
-        switch decision.choice {
-        case .keep:
-            return "It was added to the next day."
-        case .spread(let days):
-            return "\(currency.string(decision.amount)) was spread over \(dayCount(days))."
-        case .goal(let id):
+        if summary.left < 0 { return "The days left in the month got a little less." }
+        if let decision = ledger.decision(for: day), case .goal(let id) = decision.choice {
             let name = ledger.goals.first { $0.id == id }?.name ?? "a deleted goal"
             return "\(currency.string(decision.amount)) went to \(name)."
         }
+        return day == day.month.lastDay
+            ? "It became extra money, with everything else left of the month."
+            : "It stayed in the month, so the days after it got a little more."
     }
 }

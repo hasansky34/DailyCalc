@@ -11,20 +11,22 @@ func equalParts(_ amount: Int, over days: Int) -> [Int] {
 /// One day's sums.
 struct DaySummary: Equatable, Sendable {
     var day: Day
+    /// What was left of the month that morning, divided by the days left.
     var limit: Int
-    /// The plus or minus from the day before.
-    var carriedIn: Int
-    /// Earlier leftovers that you spread onto this day.
-    var spreadIn: Int
     /// Goal money that came back on this day.
     var returned: Int
+    /// What the extra pot paid because the day went over.
+    var fromExtra: Int
     var spent: Int
-    /// The leftover you spread or saved afterwards.
+    /// The leftover you moved to a goal afterwards.
     var movedOut: Int
+    /// What is in the extra pot at the end of the day.
+    var extraLeft: Int
+    /// On the last day of a month: what is left of it and becomes extra money at midnight.
+    var monthRest: Int
 
-    var available: Int { limit + carriedIn + spreadIn + returned }
+    var available: Int { limit + returned + fromExtra }
     var left: Int { available - spent }
-    var carriedOut: Int { left - movedOut }
 }
 
 struct MonthSummary: Equatable, Sendable {
@@ -32,10 +34,10 @@ struct MonthSummary: Equatable, Sendable {
     var limit: Int
     /// All parts that fall in this month, including the ones still to come.
     var spent: Int
-    /// Only the parts up to today.
-    var spentToDate: Int
+    /// What you moved to goals, minus what came back from them.
+    var saved: Int
 
-    var left: Int { limit - spent }
+    var left: Int { limit - spent - saved }
     var fraction: Double { limit > 0 ? Double(spent) / Double(limit) : 0 }
 }
 
@@ -57,19 +59,15 @@ extension Ledger {
         limits.last { $0.from <= day } ?? limits[0]
     }
 
-    func dailyLimit(on day: Day) -> Int {
-        limits(on: day).daily[day.weekday]
-    }
-
-    /// Adds the days up one after another, from the first day to `end`.
-    /// Days after today assume that you buy nothing more.
+    /// Works out every day from the first one to `end`. Each morning, what is left of the month is divided
+    /// by the days left. Days after today assume that you buy nothing more.
     func days(through end: Day) -> [DaySummary] {
         guard end >= startDay else { return [] }
         let count = end - startDay + 1
         var spent = Array(repeating: 0, count: count)
-        var spreadIn = spent
         var returned = spent
         var movedOut = spent
+        var extraIn = spent
 
         func add(_ amount: Int, on day: Day, to list: inout [Int]) {
             let index = day - startDay
@@ -81,47 +79,55 @@ extension Ledger {
                 add(part, on: purchase.day + offset, to: &spent)
             }
         }
-        for decision in decisions {
-            add(decision.moved, on: decision.day, to: &movedOut)
-            if case .spread(let days) = decision.choice {
-                for (offset, part) in equalParts(decision.amount, over: days).enumerated() {
-                    add(part, on: decision.day + 1 + offset, to: &spreadIn)
-                }
-            }
-        }
-        for item in goalReturns {
-            add(item.amount, on: item.day, to: &returned)
-        }
+        for decision in decisions { add(decision.moved, on: decision.day, to: &movedOut) }
+        for item in goalReturns { add(item.amount, on: item.day, to: &returned) }
+        for item in addedMoney { add(item.amount, on: item.day, to: &extraIn) }
 
-        var carried = 0
+        var used = spentBeforeStart
+        var extra = 0
+        var lastDay = startDay.month.lastDay
         return (0..<count).map { index in
             let day = startDay + index
+            if day > lastDay {
+                lastDay = day.month.lastDay
+                used = 0
+            }
+            let monthly = limits(on: day).monthly
+            let limit = max(monthly - used, 0) / (lastDay - day + 1)
+
+            extra += extraIn[index]
+            let fromExtra = min(max(spent[index] - limit - returned[index], 0), extra)
+            extra -= fromExtra
+            used += spent[index] + movedOut[index] - returned[index]
+            let rest = day == lastDay ? max(monthly - used, 0) : 0
+
             let summary = DaySummary(
-                day: day, limit: dailyLimit(on: day), carriedIn: carried, spreadIn: spreadIn[index],
-                returned: returned[index], spent: spent[index], movedOut: movedOut[index])
-            carried = summary.carriedOut
+                day: day, limit: limit, returned: returned[index], fromExtra: fromExtra, spent: spent[index],
+                movedOut: movedOut[index], extraLeft: extra, monthRest: rest)
+            extra += rest
             return summary
         }
     }
 
     func summary(of day: Day) -> DaySummary {
         days(through: day).last ?? DaySummary(
-            day: day, limit: dailyLimit(on: day), carriedIn: 0, spreadIn: 0, returned: 0, spent: 0, movedOut: 0)
+            day: day, limit: limits(on: day).monthly / day.month.dayCount, returned: 0, fromExtra: 0, spent: 0,
+            movedOut: 0, extraLeft: 0, monthRest: 0)
     }
 
     func summary(of month: Month, today: Day) -> MonthSummary {
         var spent = month == startDay.month ? spentBeforeStart : 0
-        var toDate = spent
         for purchase in purchases {
             for (offset, part) in equalParts(purchase.charged, over: purchase.splitDays).enumerated() {
                 let day = purchase.day + offset
                 guard day.month == month else { continue }
                 spent += part
-                if day <= today { toDate += part }
             }
         }
         let limit = limits(on: min(today, month.lastDay)).monthly
-        return MonthSummary(month: month, limit: limit, spent: spent, spentToDate: toDate)
+        let moved = decisions.reduce(0) { $1.day.month == month ? $0 + $1.moved : $0 }
+        let back = goalReturns.reduce(0) { $1.day.month == month ? $0 + $1.amount : $0 }
+        return MonthSummary(month: month, limit: limit, spent: spent, saved: moved - back)
     }
 
     /// What counts on `day`, newest first.
@@ -135,46 +141,45 @@ extension Ledger {
         .sorted { $0.purchase.addedAt > $1.purchase.addedAt }
     }
 
+    /// Money added on `day`, newest first.
+    func moneyAdded(on day: Day) -> [AddedMoney] {
+        addedMoney.filter { $0.day == day }.sorted { $0.addedAt > $1.addedAt }
+    }
+
     func decision(for day: Day) -> LeftoverDecision? {
         decisions.first { $0.day == day }
     }
 
-    /// The leftover to ask about this morning, if there is one.
-    func openQuestion(today: Day) -> DaySummary? {
-        let yesterday = today - 1
-        guard yesterday >= startDay, decision(for: yesterday) == nil else { return nil }
-        let summary = summary(of: yesterday)
-        return summary.left > 0 ? summary : nil
-    }
-
-    /// What to offer for splitting when you are over: the biggest unsplit purchase of the last seven days.
-    /// It looks back because the minus often comes from yesterday.
+    /// What to offer for splitting when you are over: the biggest purchase of today that isn't split yet.
     func purchaseToSplit(today: Day) -> Purchase? {
         guard summary(of: today).left < 0 else { return nil }
         return purchases
-            .filter { $0.splitDays == 1 && $0.charged > 0 && $0.day <= today && today - $0.day < 7 }
-            .max { ($0.charged, $0.day) < ($1.charged, $1.day) }
+            .filter { $0.splitDays == 1 && $0.charged > 0 && $0.day == today }
+            .max { $0.charged < $1.charged }
     }
 
-    /// The smallest number of days that keeps every day at zero or above.
+    /// The smallest number of days that keeps every day at zero or above, counting the extra pot.
     /// `ignoring` leaves out the saved version of a purchase that is being edited.
     func fewestDays(for amount: Int, on day: Day, ignoring id: UUID? = nil) -> Int? {
         guard amount > 0 else { return nil }
         var other = self
         other.purchases.removeAll { $0.id == id }
-        let balances = other.days(through: day + Ledger.longestSplit - 1).filter { $0.day >= day }.map(\.left)
-        guard balances.count == Ledger.longestSplit else { return nil }
-        for count in 1...Ledger.longestSplit {
-            let parts = equalParts(amount, over: count)
-            var taken = 0
-            var fits = true
-            for (index, balance) in balances.enumerated() {
-                if index < count { taken += parts[index] }
-                if balance < taken { fits = false; break }
-            }
-            if fits { return count }
+
+        func fits(_ count: Int) -> Bool {
+            var test = other
+            test.purchases.append(Purchase(day: day, amount: amount, shop: "", splitDays: count))
+            return test.days(through: day + Ledger.longestSplit - 1).allSatisfy { $0.day < day || $0.left >= 0 }
         }
-        return nil
+
+        guard fits(Ledger.longestSplit) else { return nil }
+        // More days never make it harder, so halve the range each time.
+        var low = 1
+        var high = Ledger.longestSplit
+        while low < high {
+            let middle = (low + high) / 2
+            if fits(middle) { high = middle } else { low = middle + 1 }
+        }
+        return low
     }
 
     func saved(in goalID: UUID) -> Int {
@@ -191,32 +196,23 @@ extension Ledger {
         return saved(in: id) >= decision.amount
     }
 
-    /// A warning that is due now and has not been sent yet.
+    /// A warning that is due now and has not been sent yet. There is one, at 70% of the monthly limit.
     func dueWarning(today: Day) -> SentWarning.Kind? {
-        let month = today.month
-        let summary = summary(of: month, today: today)
-        guard summary.limit > 0 else { return nil }
-        let sent = sentWarnings.filter { $0.day.month == month }
-
-        if summary.spent >= summary.limit {
-            let alreadySent = sent.contains { $0.kind == .limitReached && $0.limit == summary.limit }
-            return alreadySent ? nil : .limitReached
+        let month = summary(of: today.month, today: today)
+        guard month.limit > 0, month.spent * 10 >= month.limit * 7 else { return nil }
+        let alreadySent = sentWarnings.contains {
+            $0.kind == .seventyPercent && $0.day.month == month.month && $0.limit == month.limit
         }
-        // Ahead of pace: 10 points more of the money gone than of the month, once a quarter is spent.
-        let spent = Double(summary.spentToDate) / Double(summary.limit)
-        let passed = Double(today.components.day) / Double(month.dayCount)
-        guard spent >= 0.25, spent >= passed + 0.10 else { return nil }
-        let recent = sent.contains { $0.kind == .aheadOfPace && today - $0.day < 7 }
-        return recent ? nil : .aheadOfPace
+        return alreadySent ? nil : .seventyPercent
     }
 }
 
 // MARK: - Changing
 
 extension Ledger {
-    mutating func setLimits(daily: [Int], monthly: Int, from day: Day) {
+    mutating func setLimit(monthly: Int, from day: Day) {
         limits.removeAll { $0.from >= day }
-        limits.append(Limits(from: limits.isEmpty ? min(day, startDay) : day, daily: daily, monthly: monthly))
+        limits.append(Limits(from: limits.isEmpty ? min(day, startDay) : day, monthly: monthly))
     }
 
     /// Adds the purchase, or replaces the one with the same id.
@@ -247,6 +243,19 @@ extension Ledger {
         }
     }
 
+    /// Adds money to the extra pot, or replaces the entry with the same id.
+    mutating func save(_ money: AddedMoney) {
+        if let index = addedMoney.firstIndex(where: { $0.id == money.id }) {
+            addedMoney[index] = money
+        } else {
+            addedMoney.append(money)
+        }
+    }
+
+    mutating func deleteMoney(_ id: UUID) {
+        addedMoney.removeAll { $0.id == id }
+    }
+
     mutating func decide(_ choice: LeftoverDecision.Choice, for day: Day) {
         guard canChangeDecision(for: day) else { return }
         if case .goal(let id) = choice {
@@ -255,6 +264,7 @@ extension Ledger {
         let amount = summary(of: day).left
         guard amount > 0 else { return }
         decisions.removeAll { $0.day == day }
+        guard choice != .keep else { return }
         decisions.append(LeftoverDecision(day: day, amount: amount, choice: choice))
     }
 
@@ -287,7 +297,6 @@ extension Ledger {
         func scale(_ amount: Int) -> Int { Int((Double(amount) * Double(to) / Double(from)).rounded()) }
         spentBeforeStart = scale(spentBeforeStart)
         for i in limits.indices {
-            limits[i].daily = limits[i].daily.map(scale)
             limits[i].monthly = scale(limits[i].monthly)
         }
         for i in purchases.indices {
@@ -296,6 +305,7 @@ extension Ledger {
         }
         for i in decisions.indices { decisions[i].amount = scale(decisions[i].amount) }
         for i in goals.indices { goals[i].price = scale(goals[i].price) }
+        for i in addedMoney.indices { addedMoney[i].amount = scale(addedMoney[i].amount) }
         for i in goalReturns.indices { goalReturns[i].amount = scale(goalReturns[i].amount) }
     }
 

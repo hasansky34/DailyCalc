@@ -6,6 +6,7 @@ import WidgetKit
 enum Sheet: Identifiable, Equatable {
     case newPurchase(shop: String)
     case purchase(UUID)
+    case addedMoney(UUID)
     case leftover(Day)
     case newGoal
     case editGoal(UUID)
@@ -17,6 +18,7 @@ enum Sheet: Identifiable, Equatable {
         switch self {
         case .newPurchase: "newPurchase"
         case .purchase(let id): "purchase-\(id)"
+        case .addedMoney(let id): "addedMoney-\(id)"
         case .leftover(let day): "leftover-\(day)"
         case .newGoal: "newGoal"
         case .editGoal(let id): "editGoal-\(id)"
@@ -40,13 +42,13 @@ final class AppModel {
 
     private init() {
         load()
+        Notifier.removeMorningQuestions()
     }
 
     /// Called when the app comes to the front and at midnight.
     func refresh() {
         if loadError != nil { load() }
         updateToday()
-        if let ledger { Notifier.scheduleMornings(ledger, today: today) }
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -120,7 +122,7 @@ final class AppModel {
         guard let ledger, let kind = ledger.dueWarning(today: today) else { return }
         let month = ledger.summary(of: today.month, today: today)
         change { $0.sentWarnings.append(SentWarning(kind: kind, day: $1, limit: month.limit)) }
-        await Notifier.sendWarning(kind, month: month, today: today, currency: ledger.currency)
+        await Notifier.sendSeventyPercent(month, currency: ledger.currency)
     }
 
     private func load() {
@@ -143,7 +145,6 @@ final class AppModel {
             try LedgerStore.save(new)
             ledger = new
             updateToday()
-            Notifier.scheduleMornings(new, today: today)
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
             saveError = error.localizedDescription

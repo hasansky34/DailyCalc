@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Adds a purchase, or changes one. This is also where a purchase gets split.
+/// Adds a purchase or extra money, or changes a purchase. This is also where a purchase gets split.
 struct PurchaseView: View {
     private enum Field { case amount, shop }
 
@@ -21,6 +21,8 @@ struct PurchaseView: View {
     private let startShop: String
     @State private var draft: Purchase
     @State private var amountText: String
+    @State private var addsMoney = false
+    @State private var note = ""
     @State private var asksToDelete = false
     @State private var asksToDiscard = false
 
@@ -49,16 +51,25 @@ struct PurchaseView: View {
                             .accessibilityHidden(true)
                     }
                     .onChange(of: amountText) { _, text in draft.amount = currency.parse(text) ?? 0 }
-                    TextField("Shop", text: $draft.shop)
-                        .focused($focus, equals: .shop)
-                        .submitLabel(.done)
-                    if draft.shop.isEmpty && !recentShops.isEmpty { shopSuggestions }
+                    if addsMoney {
+                        TextField("Note, like Gift", text: $note)
+                            .submitLabel(.done)
+                    } else {
+                        TextField("Shop", text: $draft.shop)
+                            .focused($focus, equals: .shop)
+                            .submitLabel(.done)
+                        if draft.shop.isEmpty && !recentShops.isEmpty { shopSuggestions }
+                    }
                     DatePicker("Date", selection: date, in: ledger.startDay.start...model.today.date, displayedComponents: .date)
                 } footer: {
-                    if draft.amount == 0 { Text("Enter an amount to save.") }
+                    if addsMoney {
+                        Text("Extra money doesn’t change today’s limit. It pays when you go over, and what’s left passes to the next month.")
+                    } else if draft.amount == 0 {
+                        Text("Enter an amount to save.")
+                    }
                 }
 
-                splitSection
+                if !addsMoney { splitSection }
 
                 if let original {
                     Section {
@@ -74,10 +85,21 @@ struct PurchaseView: View {
                     }
                 }
             }
-            .navigationTitle(original == nil ? "New purchase" : "Purchase")
+            .navigationTitle(addsMoney ? "Add money" : original == nil ? "New purchase" : "Purchase")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
+                if original == nil {
+                    ToolbarItem(placement: .principal) {
+                        Picker("What to add", selection: $addsMoney) {
+                            Text("Purchase").tag(false)
+                            Text("Add money").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) {
                         if hasChanges { asksToDiscard = true } else { dismiss() }
@@ -106,7 +128,8 @@ struct PurchaseView: View {
     // MARK: Splitting
 
     private var splitSection: some View {
-        let over = draft.amount > 0 ? max(charged - leftWithoutThis, 0) : 0
+        let day = unsplitDay
+        let over = draft.amount > 0 ? max(-day.left, 0) : 0
         let fewest = over > 0 ? ledger.fewestDays(for: charged, on: draft.day, ignoring: draft.id) : nil
 
         return Section {
@@ -140,7 +163,9 @@ struct PurchaseView: View {
             Text("Split over days")
         } footer: {
             if over > 0 && draft.splitDays == 1 {
-                Text("This is \(currency.string(over)) more than you have left. Split it, or the minus carries over to the next day.")
+                Text("This is \(currency.string(over)) more than you have left. Split it over some days, or it lowers all the days left this month.")
+            } else if draft.splitDays == 1 && draft.amount > 0 && day.fromExtra > 0 {
+                Text("\(currency.string(day.fromExtra)) of \(draft.day == model.today ? "today" : "that day")’s spending comes from your extra money.")
             } else if draft.splitDays > 1 && charged > 0 {
                 Text("What’s left assumes you buy nothing else.")
             }
@@ -166,16 +191,20 @@ struct PurchaseView: View {
     }
 
     private var hasChanges: Bool {
-        guard let original else { return !amountText.isEmpty || draft.shop != startShop || draft.splitDays > 1 }
+        guard let original else { return !amountText.isEmpty || draft.shop != startShop || !note.isEmpty || draft.splitDays > 1 }
         return draft != original
     }
 
     private var charged: Int { max(draft.amount - draft.paidFromGoal, 0) }
 
-    private var leftWithoutThis: Int {
+    /// The day's sums if this purchase isn't split.
+    private var unsplitDay: DaySummary {
         var other = ledger
+        var whole = draft
+        whole.splitDays = 1
         other.purchases.removeAll { $0.id == draft.id }
-        return other.summary(of: draft.day).left
+        other.purchases.append(whole)
+        return other.summary(of: draft.day)
     }
 
     private static let previewDays = 5
@@ -223,6 +252,13 @@ struct PurchaseView: View {
     private var currency: Currency { ledger.currency }
 
     private func save() {
+        if addsMoney {
+            let money = AddedMoney(
+                day: draft.day, amount: draft.amount, note: note.trimmingCharacters(in: .whitespacesAndNewlines))
+            dismiss()
+            model.change { ledger, _ in ledger.save(money) }
+            return
+        }
         draft.shop = draft.shop.trimmingCharacters(in: .whitespacesAndNewlines)
         dismiss()
         model.savePurchase(draft)

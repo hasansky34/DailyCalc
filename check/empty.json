@@ -1,1 +1,0 @@
-{"sentWarnings": [], "spentBeforeStart": 0, "currency": {"code": "EUR"}, "decisions": [], "asksEachMorning": true, "morningHour": 9, "version": 1, "goals": [], "startDay": "2026-12-27", "morningMinute": 0, "purchases": [], "limits": [{"from": "2026-12-27", "daily": [1500, 1500, 1500, 1500, 1500, 1500, 1500], "monthly": 60000}], "goalReturns": []}

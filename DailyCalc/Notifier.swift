@@ -35,24 +35,15 @@ enum Notifier {
             info: ["open": "add", "shop": shop])
     }
 
-    static func sendWarning(_ kind: SentWarning.Kind, month: MonthSummary, today: Day, currency: Currency) async {
-        let name = month.month.name
-        switch kind {
-        case .aheadOfPace:
-            let spent = Int((Double(month.spentToDate) / Double(month.limit) * 100).rounded())
-            let passed = Int((Double(today.components.day) / Double(month.month.dayCount) * 100).rounded())
-            await send(
-                id: "month-pace",
-                title: "\(spent)% of \(name)’s limit is spent",
-                body: "\(passed)% of the month has passed. You have \(currency.string(month.left)) left.",
-                info: [:])
-        case .limitReached:
-            await send(
-                id: "month-limit",
-                title: "You’ve reached \(name)’s limit",
-                body: "\(currency.string(month.spent)) of \(currency.string(month.limit)) is spent, counting split purchases.",
-                info: [:])
-        }
+    static func sendSeventyPercent(_ month: MonthSummary, currency: Currency) async {
+        let spent = Int((month.fraction * 100).rounded(.down))
+        await send(
+            id: "month-70",
+            title: "\(spent)% of \(month.month.name)’s limit is spent",
+            body: month.left >= 0
+                ? "\(currency.string(month.spent)) of \(currency.string(month.limit)). You have \(currency.string(month.left)) left."
+                : "\(currency.string(month.spent)) of \(currency.string(month.limit)). You’re \(currency.string(-month.left)) over.",
+            info: [:])
     }
 
     private static func send(id: String, title: String, body: String, info: [String: String]) async {
@@ -60,36 +51,13 @@ enum Notifier {
             identifier: id, content: content(title: title, body: body, info: info), trigger: nil))
     }
 
-    // MARK: Morning question
-
-    /// Plans the next mornings again after every change. Each amount assumes that nothing more is bought,
-    /// and any purchase plans them again, so the amount is right when the notification arrives.
-    static func scheduleMornings(_ ledger: Ledger, today: Day) {
-        center.removePendingNotificationRequests(withIdentifiers: morningIDs)
-        if ledger.openQuestion(today: today) == nil {
-            center.removeDeliveredNotifications(withIdentifiers: morningIDs)
-        }
-        guard ledger.asksEachMorning else { return }
-
-        for (offset, id) in morningIDs.enumerated() {
-            let morning = today + offset
-            let time = morning.date(hour: ledger.morningHour, minute: ledger.morningMinute)
-            guard time > Date(), let question = ledger.openQuestion(today: morning) else { continue }
-            let parts = morning.components
-            let when = DateComponents(
-                year: parts.year, month: parts.month, day: parts.day,
-                hour: ledger.morningHour, minute: ledger.morningMinute)
-            center.add(UNNotificationRequest(
-                identifier: id,
-                content: content(
-                    title: "\(ledger.currency.string(question.left)) left from yesterday",
-                    body: "It’s added to today. Tap to spread it or put it into a goal instead.",
-                    info: ["open": "leftover", "day": question.day.description]),
-                trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
-        }
-    }
-
     // MARK: Cleaning up
+
+    /// Version 1.1 asked about leftovers every morning. This takes back the questions it had planned.
+    static func removeMorningQuestions() {
+        center.removePendingNotificationRequests(withIdentifiers: morningIDs)
+        center.removeDeliveredNotifications(withIdentifiers: morningIDs)
+    }
 
     static func removeOverLimit(_ id: UUID) {
         center.removeDeliveredNotifications(withIdentifiers: ["over-\(id)"])
@@ -106,8 +74,6 @@ enum Notifier {
         switch info["open"] as? String {
         case "purchase":
             return (info["id"] as? String).flatMap { UUID(uuidString: $0) }.map { .purchase($0) }
-        case "leftover":
-            return (info["day"] as? String).flatMap { Day($0) }.map { .leftover($0) }
         case "add":
             return .newPurchase(shop: info["shop"] as? String ?? "")
         default:

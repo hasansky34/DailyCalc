@@ -1,0 +1,12 @@
+name: Check
+options: { deploymentTarget: { iOS: "26.0" } }
+targets:
+  Check:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ui]
+    settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: com.dailycalc.check, SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: "NO" }
+schemes:
+  Check:
+    build: { targets: { Check: [test] } }
+    test: { targets: [Check] }

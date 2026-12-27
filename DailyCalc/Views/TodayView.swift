@@ -2,42 +2,59 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 60.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var path: [Day] = []
+    @State private var heroHeight: CGFloat = 360
     let ledger: Ledger
+
+    init(ledger: Ledger) {
+        self.ledger = ledger
+    }
 
     var body: some View {
         let today = model.today
         let summary = ledger.summary(of: today)
+        let month = ledger.summary(of: today.month, today: today)
         let parts = ledger.parts(on: today)
 
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
-                    balance(summary)
-                }
-
-                if let question = ledger.openQuestion(today: today) {
-                    Section {
-                        Button("Choose where it goes") { model.open(.leftover(question.day)) }
-                    } header: {
-                        Text("\(currency.string(question.left)) left from yesterday")
-                    } footer: {
-                        Text("Until you choose, it’s part of today.")
-                    }
+                    hero(summary, month: month, tomorrow: ledger.summary(of: today + 1).left)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
 
                 if let biggest = ledger.purchaseToSplit(today: today) {
                     Section {
-                        Button("Split \(biggest.displayName), \(currency.string(biggest.charged))") {
+                        Button {
                             model.open(.purchase(biggest.id))
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Split \(biggest.displayName), \(currency.string(biggest.charged))")
+                                    .fontWeight(.semibold)
+                                    .lineLimit(1)
+                                Text("Otherwise it lowers all the days left this month.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
-                        .lineLimit(1)
-                    } footer: {
-                        Text("\(biggest.day == today ? "" : "You bought it \(biggest.day.nameInSentence(today: today)). ")If you don’t split it, \(currency.string(-summary.left)) comes off tomorrow’s limit.")
                     }
+                    .listRowBackground(Color.card)
                 }
 
-                MonthSection(summary: ledger.summary(of: today.month, today: today), currency: currency)
+                Section {
+                    MonthRow(summary: month, endsToday: today == today.month.lastDay, currency: currency)
+                }
+                .listRowBackground(Color.card)
+
+                // One bar on its own says nothing, so the graph starts on the second day.
+                if today > ledger.startDay {
+                    Section { week(today) }
+                        .listRowBackground(Color.card)
+                }
 
                 Section("Purchases") {
                     if parts.isEmpty {
@@ -46,122 +63,175 @@ struct TodayView: View {
                     }
                     ForEach(parts) { PartRow(part: $0, currency: currency) }
                 }
+                .listRowBackground(Color.card)
+
+                AddedMoneySection(day: today, ledger: ledger)
 
                 let coming = comingDays(after: today)
                 if !coming.isEmpty {
-                    Section {
+                    Section("Coming days") {
                         ForEach(coming, id: \.day) { day in
                             LabeledContent {
-                                Text(currency.string(day.limit + day.spreadIn - day.spent))
+                                Text(currency.string(day.left))
                                     .monospacedDigit()
                             } label: {
                                 Text(day.day.name(today: today))
-                                Text(changes(on: day))
+                                Text("\(currency.string(day.spent)) taken by split purchases")
                             }
                         }
-                    } header: {
-                        Text("Coming days")
-                    } footer: {
-                        Text("Before anything that carries over from today.")
                     }
+                    .listRowBackground(Color.card)
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Today")
-            .toolbarTitleDisplayMode(.inlineLarge)
+            .listSectionSpacing(12)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .heroPage("Today", height: heroHeight, isOver: summary.left < 0)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { model.open(.settings) }
                 }
             }
+            .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
         }
     }
 
     private var currency: Currency { ledger.currency }
 
-    private func balance(_ summary: DaySummary) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Left today")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .padding(.bottom, -8)
+    // MARK: The rings
+
+    /// The slim outer ring is the month and the wide inner one is today. Both show what's left.
+    private func hero(_ summary: DaySummary, month: MonthSummary, tomorrow: Int) -> some View {
+        VStack(spacing: 10) {
+            if typeSize.isAccessibilitySize {
+                // Very large text doesn't fit in a ring.
+                VStack(spacing: 10) {
+                    amounts(summary, month: month)
+                    MoneyBar(fraction: share(summary.left, of: summary.available), color: .white)
+                }
+            } else {
+                amounts(summary, month: month)
+                    .padding(48)
+                    .frame(width: 276, height: 276)
+                    .background {
+                        MoneyRing(
+                            fraction: share(month.left, of: month.limit), lineWidth: 7,
+                            color: .white, track: .white.opacity(0.28))
+                        MoneyRing(
+                            fraction: share(summary.left, of: summary.available), lineWidth: 18,
+                            color: .white, track: .white.opacity(0.28))
+                            .padding(14)
+                    }
+            }
+            VStack(spacing: 4) {
+                Text(note(summary))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                Text("Tomorrow: \(currency.string(tomorrow))")
+                    .font(.headline)
+                    .monospacedDigit()
+            }
+            if summary.extraLeft > 0 {
+                Text("+ \(currency.string(summary.extraLeft)) extra money")
+                    .font(.headline)
+            }
+        }
+        .foregroundStyle(Color.white)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+        .padding(.bottom, 22)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func amounts(_ summary: DaySummary, month: MonthSummary) -> some View {
+        VStack(spacing: 2) {
+            if summary.left < 0 {
+                Label("Over today’s limit", systemImage: "exclamationmark.triangle.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+            } else {
+                Text("Left today")
+                    .font(.subheadline.weight(.semibold))
+            }
             Text(currency.string(summary.left))
-                .font(.system(size: numberSize, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
+                .font(.system(size: 44, weight: .semibold))
+                .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.default, value: summary.left)
-            if summary.left < 0 {
-                Label(summary.available < 0 ? "Still over from earlier days" : "Over today’s limit", systemImage: "exclamationmark.triangle.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.overLimit)
-            }
-            ProgressView(value: progress(summary))
-                .tint(summary.left < 0 ? Color.overLimit : Color.accentColor)
+            Capsule()
+                .fill(Color.white.opacity(0.4))
+                .frame(width: 56, height: 1.5)
+                .padding(.vertical, 8)
                 .accessibilityHidden(true)
-            Text(summary.available > 0
-                 ? "\(currency.string(summary.spent)) spent of \(currency.string(summary.available))"
-                 : "\(currency.string(summary.spent)) spent today")
-                .foregroundStyle(.secondary)
-            if summary.available != summary.limit {
-                Text(explanation(summary))
+            Text(currency.string(month.left))
+                .font(.title2.weight(.semibold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.default, value: month.left)
+            Text(month.left < 0 ? "Over this month’s limit" : "Left this month")
+                .font(.subheadline.weight(.semibold))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
+    }
+
+    /// What you spent, or where today's amount comes from when it is more than the normal limit.
+    private func note(_ summary: DaySummary) -> String {
+        let spent = "\(currency.string(summary.spent)) spent"
+        guard summary.available != summary.limit else {
+            return summary.limit > 0 ? "\(spent) of \(currency.string(summary.limit))" : "\(spent) today"
+        }
+        var pieces = [spent, "\(currency.string(summary.limit)) limit"]
+        if summary.returned > 0 { pieces.append("\(currency.string(summary.returned, signed: true)) back from goals") }
+        if summary.fromExtra > 0 { pieces.append("\(currency.string(summary.fromExtra, signed: true)) from extra money") }
+        return pieces.joined(separator: ", ")
+    }
+
+    // MARK: The week
+
+    private func week(_ today: Day) -> some View {
+        let days = ledger.days(through: today).suffix(7)
+        return VStack(alignment: .leading, spacing: 14) {
+            AmountRow {
+                Text("Last 7 days").font(.headline)
+            } trailing: {
+                ChartKey(showsOver: days.contains { $0.left < 0 })
+            }
+            DayChart(
+                days: Array(days), places: (today - 6)...today, today: today, currency: currency, style: .week
+            ) { path.append($0) }
+                .frame(height: 150)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func comingDays(after today: Day) -> [DaySummary] {
+        let days = ledger.days(through: today + 60).filter { $0.day > today && $0.spent > 0 }
+        return Array(days.prefix(7))
+    }
+}
+
+private struct MonthRow: View {
+    let summary: MonthSummary
+    let endsToday: Bool
+    let currency: Currency
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            AmountRow {
+                Text(summary.month.name).font(.headline)
+            } trailing: {
+                // What's left is in the ring, so this gives the rest of the story.
+                Text("\(currency.string(summary.spent)) spent of \(currency.string(summary.limit))")
+                    .monospacedDigit()
+            }
+            if endsToday && summary.left > 0 {
+                Text("The month ends today. What’s left becomes extra money.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-    }
-
-    private func progress(_ summary: DaySummary) -> Double {
-        guard summary.available > 0 else { return 1 }
-        return min(Double(summary.spent) / Double(summary.available), 1)
-    }
-
-    private func explanation(_ summary: DaySummary) -> String {
-        var pieces = ["\(currency.string(summary.limit)) limit"]
-        if summary.carriedIn != 0 { pieces.append("\(currency.string(summary.carriedIn, signed: true)) from yesterday") }
-        if summary.spreadIn > 0 { pieces.append("\(currency.string(summary.spreadIn, signed: true)) spread from earlier") }
-        if summary.returned > 0 { pieces.append("\(currency.string(summary.returned, signed: true)) back from goals") }
-        return pieces.joined(separator: ", ")
-    }
-
-    private func comingDays(after today: Day) -> [DaySummary] {
-        let days = ledger.days(through: today + 60).filter { $0.day > today && ($0.spent > 0 || $0.spreadIn > 0) }
-        return Array(days.prefix(7))
-    }
-
-    private func changes(on day: DaySummary) -> String {
-        var pieces: [String] = []
-        if day.spent > 0 { pieces.append("\(currency.string(day.spent)) taken by split purchases") }
-        if day.spreadIn > 0 { pieces.append("\(currency.string(day.spreadIn, signed: true)) from leftovers") }
-        return pieces.joined(separator: ", ")
-    }
-}
-
-struct MonthSection: View {
-    let summary: MonthSummary
-    let currency: Currency
-
-    var body: some View {
-        Section(summary.month.name) {
-            VStack(alignment: .leading, spacing: 8) {
-                AmountRow {
-                    Text(summary.left >= 0 ? "Left this month" : "Over this month")
-                } trailing: {
-                    Text(currency.string(abs(summary.left)))
-                        .monospacedDigit()
-                        .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
-                }
-                ProgressView(value: min(max(summary.fraction, 0), 1))
-                    .tint(summary.left < 0 ? Color.overLimit : Color.accentColor)
-                    .accessibilityHidden(true)
-                Text("\(currency.string(summary.spent)) spent of \(currency.string(summary.limit))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-        }
     }
 }
