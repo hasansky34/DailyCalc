@@ -27,7 +27,7 @@ struct HistoryView: View {
                             AmountRow {
                                 Text(group.month.nameWithYear)
                             } trailing: {
-                                Text(total(group.month))
+                                Text(total(group.month)).fontWeight(.regular)
                             }
                         }
                     }
@@ -50,7 +50,9 @@ struct HistoryView: View {
             .overlay {
                 if !search.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: search) }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("History")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Shops")
         }
@@ -58,7 +60,9 @@ struct HistoryView: View {
 
     private func row(_ day: DaySummary) -> some View {
         LabeledContent {
-            Text(currency.string(day.left, signed: true))
+            Text(day.day == model.today && day.left >= 0
+                 ? "\(currency.string(day.left)) left"
+                 : currency.string(day.left, signed: true))
                 .monospacedDigit()
                 .foregroundStyle(day.left < 0 ? Color.overLimit : Color.secondary)
         } label: {
