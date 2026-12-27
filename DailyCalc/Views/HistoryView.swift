@@ -53,6 +53,7 @@ struct HistoryView: View {
             .listStyle(.insetGrouped)
             .navigationTitle("History")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .contentMargins(.top, 12, for: .scrollContent)
             .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Shops")
         }
@@ -111,8 +112,6 @@ struct DayView: View {
         List {
             Section {
                 amountRow("Limit", summary.limit)
-                if summary.carriedIn != 0 { amountRow("From the day before", summary.carriedIn, signed: true) }
-                if summary.spreadIn > 0 { amountRow("Spread from earlier", summary.spreadIn, signed: true) }
                 if summary.returned > 0 { amountRow("Back from goals", summary.returned, signed: true) }
                 if summary.fromExtra > 0 { amountRow("From extra money", summary.fromExtra, signed: true) }
                 amountRow("Spent", -summary.spent)
@@ -128,7 +127,7 @@ struct DayView: View {
                 Section("What happened to it") {
                     Text(outcome(summary))
                     if summary.left > 0 && ledger.canChangeDecision(for: day) {
-                        Button("Change") { model.open(.leftover(day)) }
+                        Button("Save it for a goal") { model.open(.leftover(day)) }
                     }
                 }
             }
@@ -145,18 +144,13 @@ struct DayView: View {
 
     private func outcome(_ summary: DaySummary) -> String {
         let currency = ledger.currency
-        guard summary.left > 0 else { return "The minus carried over to the next day." }
-        guard let decision = ledger.decision(for: day) else { return "It was added to the next day." }
-        switch decision.choice {
-        case .keep:
-            return "It was added to the next day."
-        case .spread(let days):
-            return "\(currency.string(decision.amount)) was spread over \(dayCount(days))."
-        case .extra:
-            return "\(currency.string(decision.amount)) went to your extra money."
-        case .goal(let id):
+        if summary.left < 0 { return "The days left in the month got a little less." }
+        if let decision = ledger.decision(for: day), case .goal(let id) = decision.choice {
             let name = ledger.goals.first { $0.id == id }?.name ?? "a deleted goal"
             return "\(currency.string(decision.amount)) went to \(name)."
         }
+        return day == day.month.lastDay
+            ? "It became extra money, with everything else left of the month."
+            : "It stayed in the month, so the days after it got a little more."
     }
 }

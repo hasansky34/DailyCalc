@@ -96,7 +96,7 @@ struct BudgetWidgetView: View {
                     .accessibilityHidden(true)
             }
         } else {
-            Text("Open Daily Calc to set your limits")
+            Text("Open Daily Calc to set your limit")
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

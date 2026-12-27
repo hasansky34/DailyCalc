@@ -163,7 +163,7 @@ struct PurchaseView: View {
             Text("Split over days")
         } footer: {
             if over > 0 && draft.splitDays == 1 {
-                Text("This is \(currency.string(over)) more than you have left. Split it, or the minus carries over to the next day.")
+                Text("This is \(currency.string(over)) more than you have left. Split it over some days, or it lowers all the days left this month.")
             } else if draft.splitDays == 1 && draft.amount > 0 && day.fromExtra > 0 {
                 Text("\(currency.string(day.fromExtra)) of \(draft.day == model.today ? "today" : "that day")’s spending comes from your extra money.")
             } else if draft.splitDays > 1 && charged > 0 {

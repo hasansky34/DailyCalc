@@ -1,35 +1,22 @@
 import SwiftUI
 
-/// Asks where the money left at the end of a day goes.
+/// Moves the money left at the end of a day to a goal.
 struct LeftoverView: View {
-    private enum Pick: Hashable { case keep, spread, extra, goal(UUID) }
+    private enum Pick: Hashable { case keep, goal(UUID) }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let ledger: Ledger
     let day: Day
     @State private var pick: Pick
-    @State private var spreadDays: Int
     @State private var addsGoal = false
 
     init(ledger: Ledger, day: Day) {
         self.ledger = ledger
         self.day = day
         var pick = Pick.keep
-        var days = 5
-        switch ledger.decision(for: day)?.choice {
-        case .spread(let count):
-            pick = .spread
-            days = count
-        case .goal(let id):
-            pick = .goal(id)
-        case .extra:
-            pick = .extra
-        case .keep, nil:
-            break
-        }
+        if case .goal(let id) = ledger.decision(for: day)?.choice { pick = .goal(id) }
         _pick = State(initialValue: pick)
-        _spreadDays = State(initialValue: days)
     }
 
     var body: some View {
@@ -41,7 +28,7 @@ struct LeftoverView: View {
                     choices
                 }
             }
-            .navigationTitle("Leftover money")
+            .navigationTitle("Save for a goal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -76,15 +63,7 @@ struct LeftoverView: View {
             }
         }
         Section {
-            row(day + 1 == model.today ? "Keep it for today" : "Add it to the next day", .keep)
-            row("Spread it over some days", .spread)
-            if pick == .spread {
-                Stepper(value: $spreadDays, in: 2...60) {
-                    Text("\(dayCount(spreadDays)), \(currency.string(amount / spreadDays, signed: true)) a day")
-                        .monospacedDigit()
-                }
-            }
-            row("Add it to extra money", .extra, detail: "Waits until you go over your limit")
+            row("Leave it in the month", .keep, detail: "The days left share it")
         }
         Section("Put it into a goal") {
             ForEach(openGoals) { goal in
@@ -130,8 +109,6 @@ struct LeftoverView: View {
     private var choice: LeftoverDecision.Choice {
         switch pick {
         case .keep: .keep
-        case .spread: .spread(days: spreadDays)
-        case .extra: .extra
         case .goal(let id): .goal(id)
         }
     }

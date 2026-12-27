@@ -16,27 +16,19 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink("Daily and monthly limits") { LimitsView(ledger: ledger) }
+                    NavigationLink("Monthly limit") { LimitView(ledger: ledger) }
                     CurrencyPicker(currency: currency)
                 } footer: {
                     Text("Changing the currency changes the symbol. It doesn’t convert amounts.")
                 }
 
-                Section {
-                    Toggle("Ask about leftover money", isOn: asksEachMorning)
-                    if ledger.asksEachMorning {
-                        DatePicker("Time", selection: morningTime, displayedComponents: .hourAndMinute)
-                    }
-                    if notificationsDenied {
+                if notificationsDenied {
+                    Section {
                         Button("Turn on notifications in Settings") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }
-                    }
-                } header: {
-                    Text("Every morning")
-                } footer: {
-                    if notificationsDenied {
-                        Text("Notifications are off, so the app can’t ask in the morning or tell you to split a purchase.")
+                    } footer: {
+                        Text("Notifications are off, so the app can’t tell you when a purchase puts you over or when 70% of the month is spent.")
                     }
                 }
 
@@ -68,63 +60,49 @@ struct SettingsView: View {
     private var currency: Binding<Currency> {
         Binding(get: { ledger.currency }, set: { new in model.change { ledger, _ in ledger.changeCurrency(to: new) } })
     }
-
-    private var asksEachMorning: Binding<Bool> {
-        Binding(get: { ledger.asksEachMorning }, set: { new in model.change { ledger, _ in ledger.asksEachMorning = new } })
-    }
-
-    private var morningTime: Binding<Date> {
-        Binding(
-            get: { model.today.date(hour: ledger.morningHour, minute: ledger.morningMinute) },
-            set: { new in
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: new)
-                model.change { ledger, _ in
-                    ledger.morningHour = parts.hour ?? 9
-                    ledger.morningMinute = parts.minute ?? 0
-                }
-            })
-    }
 }
 
-private struct LimitsView: View {
+private struct LimitView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let ledger: Ledger
-    @State private var daily: [Int]
     @State private var monthly: Int
 
     init(ledger: Ledger) {
         self.ledger = ledger
-        let current = ledger.limits[ledger.limits.count - 1]
-        _daily = State(initialValue: current.daily)
-        _monthly = State(initialValue: current.monthly)
+        _monthly = State(initialValue: ledger.limits[ledger.limits.count - 1].monthly)
     }
 
     var body: some View {
         Form {
-            LimitFields(daily: $daily, monthly: $monthly, currency: ledger.currency)
             Section {
-                EmptyView()
+                MoneyField(title: "Per month", amount: $monthly, currency: ledger.currency)
             } footer: {
-                if let missing = missingLimit(daily: daily, monthly: monthly) {
-                    Text("\(missing) to save.")
+                if monthly == 0 {
+                    Text("Enter a monthly limit to save.")
                 } else {
-                    Text("New limits start today. Past days keep the limits they had.")
+                    Text("Today becomes \(ledger.currency.string(today)). Past days keep the limits they had.")
                 }
             }
         }
-        .navigationTitle("Limits")
+        .navigationTitle("Monthly limit")
         .navigationBarTitleDisplayMode(.inline)
-        .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(role: .confirm) {
-                    model.change { $0.setLimits(daily: daily, monthly: monthly, from: $1) }
+                    model.change { $0.setLimit(monthly: monthly, from: $1) }
                     dismiss()
                 }
-                .disabled(missingLimit(daily: daily, monthly: monthly) != nil)
+                .disabled(monthly == 0)
             }
         }
+    }
+
+    /// Today's limit with the amount you're typing.
+    private var today: Int {
+        var copy = ledger
+        copy.setLimit(monthly: monthly, from: model.today)
+        return copy.summary(of: model.today).limit
     }
 }
 

@@ -14,9 +14,6 @@ struct Ledger: Codable, Equatable, Sendable {
     var goalReturns: [GoalReturn] = []
     var addedMoney: [AddedMoney] = []
     var sentWarnings: [SentWarning] = []
-    var asksEachMorning = true
-    var morningHour = 9
-    var morningMinute = 0
 }
 
 extension Ledger {
@@ -34,9 +31,6 @@ extension Ledger {
         goalReturns = try values.decode([GoalReturn].self, forKey: .goalReturns)
         addedMoney = try values.decodeIfPresent([AddedMoney].self, forKey: .addedMoney) ?? []
         sentWarnings = try values.decode([SentWarning].self, forKey: .sentWarnings)
-        asksEachMorning = try values.decode(Bool.self, forKey: .asksEachMorning)
-        morningHour = try values.decode(Int.self, forKey: .morningHour)
-        morningMinute = try values.decode(Int.self, forKey: .morningMinute)
     }
 }
 
@@ -49,11 +43,9 @@ struct AddedMoney: Codable, Equatable, Identifiable, Sendable {
     var note: String
 }
 
-/// A new entry is added when you change your limits, so past days keep the limit they had.
+/// A new entry is added when you change the monthly limit, so past days keep the one they had.
 struct Limits: Codable, Equatable, Sendable {
     var from: Day
-    /// Seven amounts, Sunday first.
-    var daily: [Int]
     var monthly: Int
 }
 
@@ -75,12 +67,13 @@ struct Purchase: Codable, Equatable, Identifiable, Sendable {
     var charged: Int { amount - paidFromGoal }
 }
 
-/// Where the money left at the end of `day` went.
+/// Leftover money of `day` that you moved out of the month. Without a decision it stays in the month.
 struct LeftoverDecision: Codable, Equatable, Sendable {
     enum Choice: Codable, Equatable, Sendable {
+        case goal(UUID)
+        /// These come from versions before 1.2 and are only kept so that old files open. The money stays in the month.
         case keep
         case spread(days: Int)
-        case goal(UUID)
         case extra
     }
 
@@ -88,8 +81,10 @@ struct LeftoverDecision: Codable, Equatable, Sendable {
     var amount: Int
     var choice: Choice
 
-    /// What leaves the running balance.
-    var moved: Int { choice == .keep ? 0 : amount }
+    var moved: Int {
+        if case .goal = choice { return amount }
+        return 0
+    }
 }
 
 struct Goal: Codable, Equatable, Identifiable, Sendable {
@@ -107,7 +102,8 @@ struct GoalReturn: Codable, Equatable, Sendable {
 }
 
 struct SentWarning: Codable, Equatable, Sendable {
-    enum Kind: String, Codable, Sendable { case aheadOfPace, limitReached }
+    /// The first two were sent by earlier versions and are only kept so that old files open.
+    enum Kind: String, Codable, Sendable { case aheadOfPace, limitReached, seventyPercent }
 
     var kind: Kind
     var day: Day

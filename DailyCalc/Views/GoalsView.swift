@@ -35,7 +35,7 @@ struct GoalsView: View {
                     ContentUnavailableView {
                         Label("No goals yet", systemImage: "target")
                     } description: {
-                        Text("Name something you want to buy, then put leftover money towards it.")
+                        Text("Name something you want to buy. To save for it, open a finished day in History and tap Save it for a goal.")
                     } actions: {
                         Button("New goal") { model.open(.newGoal) }
                             .buttonStyle(.glassProminent)
@@ -45,6 +45,7 @@ struct GoalsView: View {
             }
             .navigationTitle("Goals")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .contentMargins(.top, 12, for: .scrollContent)
             .navigationDestination(for: UUID.self) { id in
                 if let goal = ledger.goals.first(where: { $0.id == id }) { GoalView(ledger: ledger, goal: goal) }
             }
