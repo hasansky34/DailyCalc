@@ -9,7 +9,7 @@ struct AddedMoneySection: View {
     var body: some View {
         let entries = ledger.moneyAdded(on: day)
         if !entries.isEmpty {
-            Section("Money added") {
+            Section {
                 ForEach(entries) { money in
                     Button {
                         model.open(.addedMoney(money.id))
@@ -26,8 +26,10 @@ struct AddedMoneySection: View {
                         .contentShape(Rectangle())
                     }
                 }
+            } header: {
+                GlassHeader("Money added")
             }
-            .listRowBackground(Color.card)
+            .glassRows()
         }
     }
 }

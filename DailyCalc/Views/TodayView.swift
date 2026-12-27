@@ -4,7 +4,6 @@ struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path: [Day] = []
-    @State private var heroHeight: CGFloat = 360
     let ledger: Ledger
 
     init(ledger: Ledger) {
@@ -21,7 +20,6 @@ struct TodayView: View {
             List {
                 Section {
                     hero(summary, month: month, tomorrow: ledger.summary(of: today + 1).left)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -42,34 +40,36 @@ struct TodayView: View {
                             }
                         }
                     }
-                    .listRowBackground(Color.card)
+                    .glassRows()
                 }
 
                 Section {
                     MonthRow(summary: month, endsToday: today == today.month.lastDay, currency: currency)
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
 
                 // One bar on its own says nothing, so the graph starts on the second day.
                 if today > ledger.startDay {
                     Section { week(today) }
-                        .listRowBackground(Color.card)
+                        .glassRows()
                 }
 
-                Section("Purchases") {
+                Section {
                     if parts.isEmpty {
                         Text("Nothing yet today")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(parts) { PartRow(part: $0, currency: currency) }
+                } header: {
+                    GlassHeader("Purchases")
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
 
                 AddedMoneySection(day: today, ledger: ledger)
 
                 let coming = comingDays(after: today)
                 if !coming.isEmpty {
-                    Section("Coming days") {
+                    Section {
                         ForEach(coming, id: \.day) { day in
                             LabeledContent {
                                 Text(currency.string(day.left))
@@ -79,14 +79,15 @@ struct TodayView: View {
                                 Text("\(currency.string(day.spent)) taken by split purchases")
                             }
                         }
+                    } header: {
+                        GlassHeader("Coming days")
                     }
-                    .listRowBackground(Color.card)
+                    .glassRows()
                 }
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(12)
             .contentMargins(.top, 0, for: .scrollContent)
-            .heroPage("Today", height: heroHeight, isOver: summary.left < 0)
+            .glassPage("Today", isOver: summary.left < 0)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { model.open(.settings) }

@@ -1,106 +1,125 @@
 import SwiftUI
 
 extension Color {
-    /// The filled part of rings, bars and graphs. Brighter than the accent color in dark mode.
-    static let money = Color("Money")
-    /// The page behind the cards.
+    /// The page and the cards of the quiet screens: the start and the search.
     static let page = Color("Page")
     static let card = Color("Card")
+    /// "Over the limit" on glass. It stands out on both the blue-green and the warm background.
+    static let alert = Color(red: 1, green: 0.88, blue: 0.55)
+
+    fileprivate init(hex: Int) {
+        self.init(
+            red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 }
 
-// MARK: - Backgrounds
+// MARK: - Glass pages
 
-/// The colored top of the three main screens. It scrolls with the page and turns warm over the limit.
-private struct HeroBackdrop: View {
-    /// How far the full color reaches from the top of the screen, before it fades into the page.
-    let solid: CGFloat
-    let offset: CGFloat
+/// The colors behind the glass. They fill the whole screen, because glass over plain white only looks white.
+private struct Backdrop: View {
+    @Environment(\.colorScheme) private var scheme
     let isOver: Bool
-
-    private let fade: CGFloat = 260
 
     var body: some View {
-        Color.page
-            .overlay(alignment: .top) {
-                ZStack {
-                    gradient("Calm")
-                    gradient("Warm").opacity(isOver ? 1 : 0)
-                }
-                // Pulling the page down stretches the color, so no gap shows above it.
-                .frame(height: solid + fade + max(-offset, 0))
-                .offset(y: -max(offset, 0))
-                .animation(.easeInOut(duration: 0.6), value: isOver)
-            }
-            .ignoresSafeArea()
+        ZStack {
+            mesh(scheme == .dark ? Backdrop.calmDark : Backdrop.calmLight)
+            mesh(scheme == .dark ? Backdrop.warmDark : Backdrop.warmLight)
+                .opacity(isOver ? 1 : 0)
+        }
+        .animation(.easeInOut(duration: 0.6), value: isOver)
+        .ignoresSafeArea()
     }
 
-    private func gradient(_ name: String) -> LinearGradient {
-        let edge = solid / (solid + fade)
-        return LinearGradient(
-            stops: [
-                .init(color: Color(name + "Top"), location: 0),
-                .init(color: Color(name + "Middle"), location: edge * 0.85),
-                .init(color: Color(name + "Middle"), location: edge),
-                .init(color: Color(name + "Low"), location: edge + (1 - edge) * 0.35),
-                .init(color: Color.page, location: 1)
+    private func mesh(_ colors: [Int]) -> MeshGradient {
+        MeshGradient(
+            width: 3, height: 4,
+            points: [
+                [0, 0], [0.5, 0], [1, 0],
+                [0, 0.3], [0.6, 0.28], [1, 0.36],
+                [0, 0.68], [0.38, 0.62], [1, 0.7],
+                [0, 1], [0.5, 1], [1, 1]
             ],
-            startPoint: .top, endPoint: .bottom)
+            colors: colors.map { Color(hex: $0) })
     }
+
+    // White text has to stay readable on every one of these, also with glass on top.
+    private static let calmLight = [
+        0x096999, 0x0A6993, 0x09669B,
+        0x006D79, 0x006F66, 0x006C82,
+        0x146F58, 0x006E73, 0x0A6A93,
+        0x0B6488, 0x0A6E71, 0x145F8C
+    ]
+    private static let calmDark = [
+        0x041C2C, 0x063A57, 0x052438,
+        0x053A3C, 0x07544F, 0x05303F,
+        0x0A3B31, 0x063F45, 0x0A3352,
+        0x031519, 0x052A33, 0x06203A
+    ]
+    private static let warmLight = [
+        0xB23A34, 0xAD3F28, 0xA83246,
+        0xAC420E, 0xA64510, 0xB03D22,
+        0xA04A12, 0xAB4028, 0xAE3850,
+        0x9C3A22, 0xA33E30, 0x8F3448
+    ]
+    private static let warmDark = [
+        0x3A0F14, 0x5E1C18, 0x47121F,
+        0x5A2410, 0x73300F, 0x521B16,
+        0x4A230C, 0x5A2017, 0x541628,
+        0x240C0A, 0x38140F, 0x2E0C17
+    ]
 }
 
-private struct HeroPage: ViewModifier {
-    private struct Scroll: Equatable {
-        var top: CGFloat
-        var offset: CGFloat
-    }
-
+private struct GlassPage: ViewModifier {
     let title: String
-    let height: CGFloat
+    let isMain: Bool
     let isOver: Bool
-    @State private var scroll = Scroll(top: 100, offset: 0)
-
-    init(title: String, height: CGFloat, isOver: Bool) {
-        self.title = title
-        self.height = height
-        self.isOver = isOver
-    }
 
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
-            .onScrollGeometryChange(for: Scroll.self) { geometry in
-                Scroll(top: geometry.contentInsets.top, offset: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, new in
-                scroll = new
-            }
-            .background { HeroBackdrop(solid: scroll.top + height, offset: scroll.offset, isOver: isOver) }
+            // Every row is a piece of glass of its own, like the notifications on the Lock Screen.
+            .listRowSpacing(8)
+            .listSectionSpacing(12)
+            .foregroundStyle(Color.white, Color.white.opacity(0.92))
+            .tint(Color.white)
+            // The background is deep in light mode too, so what's on it always uses the dark mode colors.
+            .environment(\.colorScheme, .dark)
+            .background { Backdrop(isOver: isOver) }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar {
-                // The title is drawn here because it has to be white on the color and dark on the cards.
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: isMain ? .topBarLeading : .principal) {
                     Text(title)
-                        .font(.title.bold())
-                        .foregroundStyle(isOnColor ? Color.white : Color.primary)
-                        .fixedSize()
+                        .font(isMain ? .title.bold() : .headline)
+                        .foregroundStyle(Color.white)
+                        .fixedSize(horizontal: isMain, vertical: false)
                         .accessibilityAddTraits(.isHeader)
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
-            .toolbarColorScheme(isOnColor ? .dark : nil, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
     }
-
-    private var isOnColor: Bool { scroll.offset < height - 10 }
 }
 
 extension View {
-    /// The look of Today, History and Goals. `height` is how far the color reaches below the title.
-    func heroPage(_ title: String, height: CGFloat = 26, isOver: Bool = false) -> some View {
-        modifier(HeroPage(title: title, height: height, isOver: isOver))
+    /// The look of Today, History and Goals, with a large title.
+    func glassPage(_ title: String, isOver: Bool = false) -> some View {
+        modifier(GlassPage(title: title, isMain: true, isOver: isOver))
     }
 
-    /// The quieter look of the pages behind them.
+    /// The same look for a page you open from one of them.
+    func glassSubpage(_ title: String) -> some View {
+        modifier(GlassPage(title: title, isMain: false, isOver: false))
+    }
+
+    /// Clear glass behind each row of a section.
+    func glassRows() -> some View {
+        listRowBackground(Color.clear.glassEffect(.clear, in: .rect(cornerRadius: 26)))
+            .listRowSeparator(.hidden)
+    }
+
+    /// The quiet look of the start and the search, where you type.
     func softPage() -> some View {
         scrollContentBackground(.hidden)
             .background {
@@ -110,14 +129,29 @@ extension View {
     }
 }
 
+/// A section title that stays readable on the colors.
+struct GlassHeader: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.white)
+    }
+}
+
 // MARK: - Rings and bars
 
 /// A ring that shows how much is left, or how much is saved.
 struct MoneyRing: View {
     let fraction: Double
     let lineWidth: CGFloat
-    var color = Color.money
-    var track = Color.money.opacity(0.2)
+    var color = Color.white
+    var track = Color.white.opacity(0.28)
 
     var body: some View {
         ZStack {
@@ -139,7 +173,7 @@ struct MoneyRing: View {
 
 struct MoneyBar: View {
     let fraction: Double
-    var color = Color.money
+    var color = Color.white
 
     var body: some View {
         Capsule()

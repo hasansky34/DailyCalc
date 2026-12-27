@@ -14,10 +14,10 @@ struct GoalsView: View {
                             GoalProgress(goal: goal, saved: ledger.saved(in: goal.id), currency: ledger.currency)
                         }
                     }
-                    .listRowBackground(Color.card)
+                    .glassRows()
                 }
                 if !finished.isEmpty {
-                    Section("Bought") {
+                    Section {
                         ForEach(finished) { goal in
                             LabeledContent(goal.name) {
                                 Text(goal.finishedOn?.name(today: model.today) ?? "")
@@ -26,12 +26,13 @@ struct GoalsView: View {
                                 Button("Delete", role: .destructive) { model.change { $0.deleteGoal(goal.id, today: $1) } }
                             }
                         }
+                    } header: {
+                        GlassHeader("Bought")
                     }
-                    .listRowBackground(Color.card)
+                    .glassRows()
                 }
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(12)
             .overlay {
                 if ledger.goals.isEmpty {
                     ContentUnavailableView {
@@ -40,13 +41,13 @@ struct GoalsView: View {
                         Text("Name something you want to buy. To save for it, open a finished day in History and tap Save it for a goal.")
                     } actions: {
                         Button("New goal") { model.open(.newGoal) }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.glass)
                             .controlSize(.large)
                     }
                 }
             }
             .contentMargins(.top, 8, for: .scrollContent)
-            .heroPage("Goals")
+            .glassPage("Goals")
             .navigationDestination(for: UUID.self) { id in
                 if let goal = ledger.goals.first(where: { $0.id == id }) { GoalView(ledger: ledger, goal: goal) }
             }
@@ -136,23 +137,26 @@ private struct GoalView: View {
                 .padding(.vertical, 12)
                 .accessibilityElement(children: .combine)
             }
-            .listRowBackground(Color.card)
+            .glassRows()
             Section {
                 Button("I bought it") { model.open(.boughtGoal(goal.id)) }
             }
-            .listRowBackground(Color.card)
+            .glassRows()
             if !deposits.isEmpty {
-                Section("Saved") {
+                Section {
                     ForEach(deposits, id: \.day) { deposit in
                         LabeledContent("Left from \(deposit.day.date.formatted(.dateTime.day().month(.abbreviated)))") {
                             Text(ledger.currency.string(deposit.amount, signed: true)).monospacedDigit()
                         }
                     }
+                } header: {
+                    GlassHeader("Saved")
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
             }
             Section {
                 Button("Delete goal", role: .destructive) { asksToDelete = true }
+                    .foregroundStyle(Color.alert)
                     .confirmationDialog("Delete \(goal.name)?", isPresented: $asksToDelete, titleVisibility: .visible) {
                         Button("Delete goal", role: .destructive) {
                             dismiss()
@@ -162,12 +166,10 @@ private struct GoalView: View {
                         if saved > 0 { Text("The \(ledger.currency.string(saved)) you saved is added to today.") }
                     }
             }
-            .listRowBackground(Color.card)
+            .glassRows()
         }
         .listStyle(.insetGrouped)
-        .softPage()
-        .navigationTitle(goal.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .glassSubpage(goal.name)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { model.open(.editGoal(goal.id)) }

@@ -41,7 +41,7 @@ struct DayChart: View {
                         y: .value("Expected", units(expected)),
                         width: .ratio(0.66))
                         .cornerRadius(3)
-                        .foregroundStyle(Color.money.opacity(0.2))
+                        .foregroundStyle(Color.white.opacity(0.2))
                         .accessibilityHidden(true)
                 }
             }
@@ -101,8 +101,8 @@ struct DayChart: View {
     }
 
     private func color(_ day: DaySummary) -> Color {
-        if day.left < 0 { return .overLimit }
-        return style == .week && day.day != today ? .money.opacity(0.6) : .money
+        if day.left < 0 { return .alert }
+        return style == .week && day.day != today ? .white.opacity(0.6) : .white
     }
 
     private func description(_ day: DaySummary) -> String {
@@ -146,7 +146,7 @@ struct ChartKey: View {
             }
             if showsOver {
                 HStack(spacing: 5) {
-                    Capsule().fill(Color.overLimit).frame(width: 7, height: 13)
+                    Capsule().fill(Color.alert).frame(width: 7, height: 13)
                     Text("over")
                 }
             }

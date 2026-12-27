@@ -17,19 +17,18 @@ struct HistoryView: View {
         NavigationStack(path: $path) {
             List {
                 Section { graph(days) }
-                    .listRowBackground(Color.card)
+                    .glassRows()
 
                 Section {
                     ForEach((days[month] ?? []).reversed(), id: \.day) { day in
                         NavigationLink(value: day.day) { row(day) }
                     }
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(12)
             .contentMargins(.top, 8, for: .scrollContent)
-            .heroPage("History")
+            .glassPage("History")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -62,7 +61,7 @@ struct HistoryView: View {
                     .font(.title.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
+                    .foregroundStyle(summary.left < 0 ? Color.alert : Color.primary)
                 Text(details(summary))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -132,7 +131,7 @@ struct HistoryView: View {
                  ? "\(currency.string(day.left)) left"
                  : currency.string(day.left, signed: true))
                 .monospacedDigit()
-                .foregroundStyle(day.left < 0 ? Color.overLimit : Color.secondary)
+                .foregroundStyle(day.left < 0 ? Color.alert : Color.secondary)
         } label: {
             Text(day.day.name(today: model.today))
             Text(subtitle(day))
@@ -211,50 +210,56 @@ struct DayView: View {
 
         List {
             Section {
-                HStack(spacing: 16) {
-                    MoneyRing(fraction: share(summary.left, of: summary.available), lineWidth: 9)
-                        .frame(width: 72, height: 72)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.left < 0 ? "Over the limit" : "Left")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Text(ledger.currency.string(abs(summary.left)))
-                            .font(.title.weight(.semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
+                // One piece of glass for the whole sum.
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 16) {
+                        MoneyRing(fraction: share(summary.left, of: summary.available), lineWidth: 9)
+                            .frame(width: 72, height: 72)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(summary.left < 0 ? "Over the limit" : "Left")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text(ledger.currency.string(abs(summary.left)))
+                                .font(.title.weight(.semibold))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                                .foregroundStyle(summary.left < 0 ? Color.alert : Color.primary)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    Divider()
+                    amountRow("Limit", summary.limit)
+                    if summary.returned > 0 { amountRow("Back from goals", summary.returned, signed: true) }
+                    if summary.fromExtra > 0 { amountRow("From extra money", summary.fromExtra, signed: true) }
+                    amountRow("Spent", -summary.spent)
                 }
                 .padding(.vertical, 6)
-                .accessibilityElement(children: .combine)
-                amountRow("Limit", summary.limit)
-                if summary.returned > 0 { amountRow("Back from goals", summary.returned, signed: true) }
-                if summary.fromExtra > 0 { amountRow("From extra money", summary.fromExtra, signed: true) }
-                amountRow("Spent", -summary.spent)
             }
-            .listRowBackground(Color.card)
+            .glassRows()
             if !parts.isEmpty {
-                Section("Purchases") {
+                Section {
                     ForEach(parts) { PartRow(part: $0, currency: ledger.currency) }
+                } header: {
+                    GlassHeader("Purchases")
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
             }
             AddedMoneySection(day: day, ledger: ledger)
             if day < model.today && summary.left != 0 {
-                Section("What happened to it") {
+                Section {
                     Text(outcome(summary))
                     if summary.left > 0 && ledger.canChangeDecision(for: day) {
                         Button("Save it for a goal") { model.open(.leftover(day)) }
                     }
+                } header: {
+                    GlassHeader("What happened to it")
                 }
-                .listRowBackground(Color.card)
+                .glassRows()
             }
         }
         .listStyle(.insetGrouped)
-        .softPage()
-        .navigationTitle(day.name(today: model.today))
-        .navigationBarTitleDisplayMode(.inline)
+        .glassSubpage(day.name(today: model.today))
     }
 
     private func amountRow(_ title: String, _ amount: Int, signed: Bool = false) -> some View {
