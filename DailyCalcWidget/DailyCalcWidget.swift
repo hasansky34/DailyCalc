@@ -141,52 +141,58 @@ struct BudgetWidgetView: View {
     }
 }
 
-/// The round widget. The month is the outer ring and the top amount, today is the inner ring and the bold amount below.
+/// The round widget. The top half ring and the upper amount are the month,
+/// the bottom half ring and the bold amount are today. Both rings empty from right to left.
 private struct RingView: View {
     /// Nil until the limit is set in the app.
     let numbers: BudgetEntry.Numbers?
 
+    /// Where the half rings start on the left and how far they reach, as parts of a full circle.
+    private static let topStart = 0.533
+    private static let bottomStart = 0.467
+    private static let reach = 0.434
+
     var body: some View {
         GeometryReader { area in
             let size = min(area.size.width, area.size.height)
-            let line = size * 0.06
+            let line = size * 0.085
 
             ZStack {
-                AccessoryWidgetBackground()
-                ring(numbers?.monthRing ?? 0, line: line)
-                    .padding(size * 0.04)
-                ring(numbers?.todayRing ?? 0, line: line)
-                    .padding(size * 0.125)
+                arc(from: Self.topStart, to: Self.topStart + Self.reach, line: line).opacity(0.3)
+                arc(from: Self.bottomStart - Self.reach, to: Self.bottomStart, line: line).opacity(0.3)
                 if let numbers {
-                    VStack(spacing: 0) {
+                    if numbers.monthRing > 0 {
+                        arc(from: Self.topStart, to: Self.topStart + Self.reach * numbers.monthRing, line: line)
+                    }
+                    if numbers.todayRing > 0 {
+                        arc(from: Self.bottomStart - Self.reach * numbers.todayRing, to: Self.bottomStart, line: line)
+                    }
+                    VStack(spacing: -size * 0.07) {
                         Text(numbers.monthWhole)
-                            .font(.system(size: size * 0.18, weight: .medium))
+                            .font(.system(size: size * 0.25, weight: .medium))
                         Text(numbers.todayWhole)
-                            .font(.system(size: size * 0.27, weight: .heavy))
+                            .font(.system(size: size * 0.38, weight: .heavy))
                     }
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(width: size * 0.58)
+                    .minimumScaleFactor(0.4)
+                    .frame(width: size * 0.68)
                     .privacySensitive()
                 } else {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").font(.title2)
                 }
             }
+            .frame(width: size, height: size)
             .frame(width: area.size.width, height: area.size.height)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
 
-    private func ring(_ share: Double, line: Double) -> some View {
-        ZStack {
-            Circle().strokeBorder(lineWidth: line).opacity(0.3)
-            Circle()
-                .inset(by: line / 2)
-                .trim(from: 0, to: share)
-                .stroke(style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
+    private func arc(from start: Double, to end: Double, line: Double) -> some View {
+        Circle()
+            .inset(by: line / 2)
+            .trim(from: start, to: end)
+            .stroke(style: StrokeStyle(lineWidth: line, lineCap: .round))
     }
 
     private var label: String {
