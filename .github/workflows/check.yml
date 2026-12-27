@@ -10,10 +10,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and photograph
         run: |
-          set -x
+          set -x +e
           xcodebuild -project DailyCalc.xcodeproj -target DailyCalc -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/build" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | tail -3
           xcrun simctl list devices available | grep iPhone | head -20
-          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];r=sorted(k for k in d if 'iOS-27' in k and any('iPhone' in x['name'] for x in d[k]))[-1];n=[x for x in d[r] if 'Pro' in x['name'] and 'Max' not in x['name']] or [x for x in d[r] if 'iPhone' in x['name']];print(n[0]['udid'])")
+          DEV=$(xcrun simctl list devices available | sed -n 's/^ *iPhone 18 Pro (\([0-9A-F-]*\)).*/\1/p' | tail -1)
           ID=com.dailycalc.k7m3x9; mkdir shots
           xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b
           xcrun simctl status_bar $DEV override --time 9:41 --batteryLevel 100 || true
