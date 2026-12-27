@@ -4,7 +4,7 @@ struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path: [Day] = []
-    @State private var heroHeight: CGFloat = 330
+    @State private var heroHeight: CGFloat = 360
     let ledger: Ledger
 
     init(ledger: Ledger) {
@@ -20,7 +20,7 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    hero(summary, month: month)
+                    hero(summary, month: month, tomorrow: ledger.summary(of: today + 1).left)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -46,10 +46,7 @@ struct TodayView: View {
                 }
 
                 Section {
-                    MonthRow(
-                        summary: month,
-                        nextLimit: today == today.month.lastDay ? nil : ledger.summary(of: today + 1).limit,
-                        currency: currency)
+                    MonthRow(summary: month, endsToday: today == today.month.lastDay, currency: currency)
                 }
                 .listRowBackground(Color.card)
 
@@ -104,7 +101,7 @@ struct TodayView: View {
     // MARK: The rings
 
     /// The slim outer ring is the month and the wide inner one is today. Both show what's left.
-    private func hero(_ summary: DaySummary, month: MonthSummary) -> some View {
+    private func hero(_ summary: DaySummary, month: MonthSummary, tomorrow: Int) -> some View {
         VStack(spacing: 10) {
             if typeSize.isAccessibilitySize {
                 // Very large text doesn't fit in a ring.
@@ -126,9 +123,14 @@ struct TodayView: View {
                             .padding(14)
                     }
             }
-            Text(note(summary))
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
+            VStack(spacing: 4) {
+                Text(note(summary))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                Text("Tomorrow: \(currency.string(tomorrow))")
+                    .font(.headline)
+                    .monospacedDigit()
+            }
             if summary.extraLeft > 0 {
                 Text("+ \(currency.string(summary.extraLeft)) extra money")
                     .font(.headline)
@@ -211,8 +213,7 @@ struct TodayView: View {
 
 private struct MonthRow: View {
     let summary: MonthSummary
-    /// What each day gets from tomorrow, or nil on the last day of the month.
-    let nextLimit: Int?
+    let endsToday: Bool
     let currency: Currency
 
     var body: some View {
@@ -224,11 +225,7 @@ private struct MonthRow: View {
                 Text("\(currency.string(summary.spent)) spent of \(currency.string(summary.limit))")
                     .monospacedDigit()
             }
-            if let nextLimit {
-                Text("From tomorrow: \(currency.string(nextLimit)) a day")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else if summary.left > 0 {
+            if endsToday && summary.left > 0 {
                 Text("The month ends today. What’s left becomes extra money.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
