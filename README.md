@@ -39,7 +39,7 @@ Sign it with your own developer account and App Groups turned on. Without an App
 
 ## What the screens show
 
-- **Today:** a ring with what's left today, a bar for the month and a graph of the last 7 days. The background turns warm when you go over.
+- **Today:** a slim outer ring for the month, a wide inner ring for today, what's left today and tomorrow in numbers, and a graph of the last 7 days. The background turns warm when you go over.
 - **History:** one bar for every day of the month. Swipe for earlier months and tap a day to open it.
 - **Goals:** a card with a ring for each thing you save for.
 
