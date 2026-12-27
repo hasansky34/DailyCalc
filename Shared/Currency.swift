@@ -43,6 +43,14 @@ struct Currency: Codable, Hashable, Sendable {
         return signed && amount > 0 ? "+" + text : text
     }
 
+    /// "1,200" in whole euros with no symbol. It rounds down, so it never shows more than you have.
+    func whole(_ amount: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        let value = Int((Double(amount) / Double(unit)).rounded(.down))
+        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+    }
+
     /// "12.50" with no symbol, for a text field.
     func plain(_ amount: Int, locale: Locale = .current) -> String {
         let whole = amount / unit

@@ -176,10 +176,10 @@ struct WidgetGuide: View {
                     "Lock your iPhone, wake it and hold your finger on the Lock Screen.",
                     "Tap Customize and choose the Lock Screen.",
                     "Tap the area below the clock.",
-                    "Choose Daily Calc and tap the widget to add it.",
+                    "Choose Daily Calc, swipe to the wide or the round widget and tap it.",
                     "Close the list and tap Done."
                 ],
-                note: "The widget takes two of the four spaces. Tap it any time to add a purchase.")
+                note: "The wide widget takes two of the four spaces and the round one takes one. In the round one, the month is on top and today is below in bold. Tap either to add a purchase.")
         }
         .navigationTitle("Lock Screen widget")
         .navigationBarTitleDisplayMode(.inline)
