@@ -44,16 +44,16 @@ private struct Backdrop: View {
 
     // White text has to stay readable on every one of these, also with glass on top.
     private static let calmLight = [
-        0x096999, 0x0A6993, 0x09669B,
-        0x006D79, 0x006F66, 0x006C82,
-        0x146F58, 0x006E73, 0x0A6A93,
-        0x0B6488, 0x0A6E71, 0x145F8C
+        0x359CD6, 0x2C98D4, 0x3698DA,
+        0x0F88A0, 0x007A74, 0x1586BC,
+        0x1A8069, 0x007C86, 0x1B85C2,
+        0x1A7FB4, 0x117F92, 0x2C83C6
     ]
     private static let calmDark = [
-        0x041C2C, 0x063A57, 0x052438,
-        0x053A3C, 0x07544F, 0x05303F,
-        0x0A3B31, 0x063F45, 0x0A3352,
-        0x031519, 0x052A33, 0x06203A
+        0x02101C, 0x031E33, 0x02121F,
+        0x053A3C, 0x07544F, 0x031D2E,
+        0x0A3B31, 0x063F45, 0x041C30,
+        0x020D12, 0x04222B, 0x020E1C
     ]
     private static let warmLight = [
         0xB23A34, 0xAD3F28, 0xA83246,
@@ -113,9 +113,12 @@ extension View {
         modifier(GlassPage(title: title, isMain: false, isOver: false))
     }
 
-    /// Clear glass behind each row of a section.
+    /// Clear glass behind each row of a section, dimmed a little so that small text stays readable.
     func glassRows() -> some View {
-        listRowBackground(Color.clear.glassEffect(.clear, in: .rect(cornerRadius: 26)))
+        listRowBackground(
+            RoundedRectangle(cornerRadius: 26)
+                .fill(Color.black.opacity(0.16))
+                .glassEffect(.clear, in: .rect(cornerRadius: 26)))
             .listRowSeparator(.hidden)
     }
 
