@@ -20,7 +20,7 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    hero(summary, month: month, tomorrow: ledger.summary(of: today + 1).left)
+                    hero(summary, month: month)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -46,7 +46,10 @@ struct TodayView: View {
                 }
 
                 Section {
-                    MonthRow(summary: month, endsToday: today == today.month.lastDay, currency: currency)
+                    MonthRow(
+                        summary: month,
+                        nextLimit: today == today.month.lastDay ? nil : ledger.summary(of: today + 1).limit,
+                        currency: currency)
                 }
                 .listRowBackground(Color.card)
 
@@ -101,16 +104,16 @@ struct TodayView: View {
     // MARK: The rings
 
     /// The slim outer ring is the month and the wide inner one is today. Both show what's left.
-    private func hero(_ summary: DaySummary, month: MonthSummary, tomorrow: Int) -> some View {
+    private func hero(_ summary: DaySummary, month: MonthSummary) -> some View {
         VStack(spacing: 10) {
             if typeSize.isAccessibilitySize {
                 // Very large text doesn't fit in a ring.
                 VStack(spacing: 10) {
-                    amounts(summary, tomorrow: tomorrow)
+                    amounts(summary, month: month)
                     MoneyBar(fraction: share(summary.left, of: summary.available), color: .white)
                 }
             } else {
-                amounts(summary, tomorrow: tomorrow)
+                amounts(summary, month: month)
                     .padding(48)
                     .frame(width: 276, height: 276)
                     .background {
@@ -138,8 +141,8 @@ struct TodayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func amounts(_ summary: DaySummary, tomorrow: Int) -> some View {
-        VStack(spacing: 3) {
+    private func amounts(_ summary: DaySummary, month: MonthSummary) -> some View {
+        VStack(spacing: 2) {
             if summary.left < 0 {
                 Label("Over today’s limit", systemImage: "exclamationmark.triangle.fill")
                     .labelStyle(.titleAndIcon)
@@ -149,16 +152,22 @@ struct TodayView: View {
                     .font(.subheadline.weight(.semibold))
             }
             Text(currency.string(summary.left))
-                .font(.system(size: 48, weight: .semibold))
+                .font(.system(size: 44, weight: .semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.default, value: summary.left)
-            Text("Tomorrow \(currency.string(tomorrow))")
-                .font(.headline)
+            Capsule()
+                .fill(Color.white.opacity(0.4))
+                .frame(width: 56, height: 1.5)
+                .padding(.vertical, 8)
+                .accessibilityHidden(true)
+            Text(currency.string(month.left))
+                .font(.title2.weight(.semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .animation(.default, value: tomorrow)
-                .padding(.top, 5)
+                .animation(.default, value: month.left)
+            Text(month.left < 0 ? "Over this month’s limit" : "Left this month")
+                .font(.subheadline.weight(.semibold))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.4)
@@ -202,7 +211,8 @@ struct TodayView: View {
 
 private struct MonthRow: View {
     let summary: MonthSummary
-    let endsToday: Bool
+    /// What each day gets from tomorrow, or nil on the last day of the month.
+    let nextLimit: Int?
     let currency: Currency
 
     var body: some View {
@@ -210,16 +220,15 @@ private struct MonthRow: View {
             AmountRow {
                 Text(summary.month.name).font(.headline)
             } trailing: {
-                Text(summary.left >= 0 ? "\(currency.string(summary.left)) left" : "\(currency.string(-summary.left)) over")
-                    .fontWeight(.semibold)
+                // What's left is in the ring, so this gives the rest of the story.
+                Text("\(currency.string(summary.spent)) spent of \(currency.string(summary.limit))")
                     .monospacedDigit()
-                    .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
             }
-            // The outer ring already draws the month, so this only gives the numbers.
-            Text("\(currency.string(summary.spent)) spent of \(currency.string(summary.limit))")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if endsToday && summary.left > 0 {
+            if let nextLimit {
+                Text("From tomorrow: \(currency.string(nextLimit)) a day")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if summary.left > 0 {
                 Text("The month ends today. What’s left becomes extra money.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
