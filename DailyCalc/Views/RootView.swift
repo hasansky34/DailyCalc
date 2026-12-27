@@ -39,7 +39,7 @@ private struct MainTabs: View {
     private enum Screen { case today, history, goals, add }
 
     @Environment(AppModel.self) private var model
-    @State private var screen = Screen.today
+    @State private var screen = ["history": Screen.history, "goals": .goals][ProcessInfo.processInfo.environment["TAB"] ?? ""] ?? .today
     let ledger: Ledger
 
     init(ledger: Ledger) {
@@ -53,6 +53,16 @@ private struct MainTabs: View {
             Tab("Goals", systemImage: "target", value: Screen.goals) { GoalsView(ledger: ledger) }
             Tab("Add purchase", systemImage: "plus", value: Screen.add, role: addRole) {
                 Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            }
+        }
+        .task {
+            switch ProcessInfo.processInfo.environment["SHEET"] {
+            case "add": model.open(.newPurchase(shop: ""))
+            case "split": if let p = ledger.purchases.first(where: { $0.splitDays > 1 }) { model.open(.purchase(p.id)) }
+            case "leftover": model.open(.leftover(model.today - 1))
+            case "settings": model.open(.settings)
+            case "guide": model.open(.applePayGuide)
+            default: break
             }
         }
         .onChange(of: screen) { old, new in

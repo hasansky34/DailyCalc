@@ -2,7 +2,7 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 64.0
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 60.0
     let ledger: Ledger
 
     var body: some View {
@@ -14,8 +14,6 @@ struct TodayView: View {
             List {
                 Section {
                     balance(summary)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
                 }
 
                 if let question = ledger.openQuestion(today: today) {
@@ -68,7 +66,9 @@ struct TodayView: View {
                     }
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("Today")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { model.open(.settings) }
@@ -84,9 +84,9 @@ struct TodayView: View {
             Text("Left today")
                 .font(.headline)
                 .foregroundStyle(.secondary)
+                .padding(.bottom, -8)
             Text(currency.string(summary.left))
                 .font(.system(size: numberSize, weight: .semibold))
-                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
@@ -110,6 +110,7 @@ struct TodayView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 

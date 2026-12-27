@@ -7,8 +7,14 @@ struct GoalsView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(open) { goal in
-                    NavigationLink(value: goal.id) { GoalProgress(goal: goal, saved: ledger.saved(in: goal.id), currency: ledger.currency) }
+                if !open.isEmpty {
+                    Section {
+                        ForEach(open) { goal in
+                            NavigationLink(value: goal.id) {
+                                GoalProgress(goal: goal, saved: ledger.saved(in: goal.id), currency: ledger.currency)
+                            }
+                        }
+                    }
                 }
                 if !finished.isEmpty {
                     Section("Bought") {
@@ -23,6 +29,7 @@ struct GoalsView: View {
                     }
                 }
             }
+            .listStyle(.insetGrouped)
             .overlay {
                 if ledger.goals.isEmpty {
                     ContentUnavailableView {
@@ -32,10 +39,12 @@ struct GoalsView: View {
                     } actions: {
                         Button("New goal") { model.open(.newGoal) }
                             .buttonStyle(.glassProminent)
+                            .controlSize(.large)
                     }
                 }
             }
             .navigationTitle("Goals")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: UUID.self) { id in
                 if let goal = ledger.goals.first(where: { $0.id == id }) { GoalView(ledger: ledger, goal: goal) }
             }
