@@ -83,7 +83,7 @@ enum Notifier {
                 identifier: id,
                 content: content(
                     title: "\(ledger.currency.string(question.left)) left from yesterday",
-                    body: "It’s added to today. Tap to spread it or put it into a goal instead.",
+                    body: "It’s added to today. Tap to do something else with it.",
                     info: ["open": "leftover", "day": question.day.description]),
                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }

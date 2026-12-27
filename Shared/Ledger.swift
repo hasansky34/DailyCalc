@@ -12,10 +12,41 @@ struct Ledger: Codable, Equatable, Sendable {
     var decisions: [LeftoverDecision] = []
     var goals: [Goal] = []
     var goalReturns: [GoalReturn] = []
+    var addedMoney: [AddedMoney] = []
     var sentWarnings: [SentWarning] = []
     var asksEachMorning = true
     var morningHour = 9
     var morningMinute = 0
+}
+
+extension Ledger {
+    /// Files saved by version 1.0 have no added money yet.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        currency = try values.decode(Currency.self, forKey: .currency)
+        startDay = try values.decode(Day.self, forKey: .startDay)
+        spentBeforeStart = try values.decode(Int.self, forKey: .spentBeforeStart)
+        limits = try values.decode([Limits].self, forKey: .limits)
+        purchases = try values.decode([Purchase].self, forKey: .purchases)
+        decisions = try values.decode([LeftoverDecision].self, forKey: .decisions)
+        goals = try values.decode([Goal].self, forKey: .goals)
+        goalReturns = try values.decode([GoalReturn].self, forKey: .goalReturns)
+        addedMoney = try values.decodeIfPresent([AddedMoney].self, forKey: .addedMoney) ?? []
+        sentWarnings = try values.decode([SentWarning].self, forKey: .sentWarnings)
+        asksEachMorning = try values.decode(Bool.self, forKey: .asksEachMorning)
+        morningHour = try values.decode(Int.self, forKey: .morningHour)
+        morningMinute = try values.decode(Int.self, forKey: .morningMinute)
+    }
+}
+
+/// Money you put into the extra pot. It waits there until a day goes over its limit.
+struct AddedMoney: Codable, Equatable, Identifiable, Sendable {
+    var id = UUID()
+    var day: Day
+    var addedAt = Date()
+    var amount: Int
+    var note: String
 }
 
 /// A new entry is added when you change your limits, so past days keep the limit they had.
@@ -50,6 +81,7 @@ struct LeftoverDecision: Codable, Equatable, Sendable {
         case keep
         case spread(days: Int)
         case goal(UUID)
+        case extra
     }
 
     var day: Day

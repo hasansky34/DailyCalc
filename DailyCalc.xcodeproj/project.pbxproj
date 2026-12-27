@@ -112,6 +112,10 @@
 			isa = PBXBuildFile;
 			fileRef = 2D89107514BBE8BFB6FD7CD1;
 		};
+		F68F4D6709840BCAD804935F = {
+			isa = PBXBuildFile;
+			fileRef = 19A61D10CF5ABB9BC3045F56;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -309,6 +313,12 @@
 			path = DailyCalcWidget.appex;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		19A61D10CF5ABB9BC3045F56 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AddedMoneyView.swift";
+			sourceTree = "<group>";
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -332,6 +342,7 @@
 		16B96403D5D366ED427E2F4D = {
 			isa = PBXGroup;
 			children = (
+				19A61D10CF5ABB9BC3045F56,
 				7C88CE6F0426A794DF93D243,
 				D215DD114A5ED78DE310A989,
 				82A7D65591004653E34D1D01,
@@ -511,6 +522,7 @@
 				9F5121CD3C14B9218816D4B4,
 				F37B96D513FF335B5896FF65,
 				0D8F0052476EAEB52447C143,
+				F68F4D6709840BCAD804935F,
 				3406BBD499844B0193B9316D,
 				37C7C4189C2C238374424721,
 				F056E14B494F2EBE0F874621,
@@ -556,7 +568,7 @@
 				CLANG_ENABLE_OBJC_ARC = "YES";
 				CODE_SIGN_STYLE = "Automatic";
 				COPY_PHASE_STRIP = "NO";
-				CURRENT_PROJECT_VERSION = "1";
+				CURRENT_PROJECT_VERSION = "2";
 				DEBUG_INFORMATION_FORMAT = "dwarf";
 				ENABLE_STRICT_OBJC_MSGSEND = "YES";
 				ENABLE_TESTABILITY = "YES";
@@ -567,7 +579,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Daily Calc";
 				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
 				LOCALIZATION_PREFERS_STRING_CATALOGS = "YES";
-				MARKETING_VERSION = "1.0";
+				MARKETING_VERSION = "1.1";
 				ONLY_ACTIVE_ARCH = "YES";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = "iphoneos";
@@ -588,7 +600,7 @@
 				CLANG_ENABLE_OBJC_ARC = "YES";
 				CODE_SIGN_STYLE = "Automatic";
 				COPY_PHASE_STRIP = "NO";
-				CURRENT_PROJECT_VERSION = "1";
+				CURRENT_PROJECT_VERSION = "2";
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = "NO";
 				ENABLE_STRICT_OBJC_MSGSEND = "YES";
@@ -598,7 +610,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Daily Calc";
 				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
 				LOCALIZATION_PREFERS_STRING_CATALOGS = "YES";
-				MARKETING_VERSION = "1.0";
+				MARKETING_VERSION = "1.1";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = "iphoneos";
 				SWIFT_COMPILATION_MODE = "wholemodule";

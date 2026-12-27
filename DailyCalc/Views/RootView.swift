@@ -51,7 +51,7 @@ private struct MainTabs: View {
             Tab("Today", systemImage: "sun.max", value: Screen.today) { TodayView(ledger: ledger) }
             Tab("History", systemImage: "calendar", value: Screen.history) { HistoryView(ledger: ledger) }
             Tab("Goals", systemImage: "target", value: Screen.goals) { GoalsView(ledger: ledger) }
-            Tab("Add purchase", systemImage: "plus", value: Screen.add, role: addRole) {
+            Tab("Add", systemImage: "plus", value: Screen.add, role: addRole) {
                 Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             }
         }
@@ -84,6 +84,10 @@ private struct SheetContent: View {
         case .purchase(let id):
             if let purchase = ledger.purchases.first(where: { $0.id == id }) {
                 PurchaseView(ledger: ledger, original: purchase, shop: purchase.shop)
+            }
+        case .addedMoney(let id):
+            if let money = ledger.addedMoney.first(where: { $0.id == id }) {
+                AddedMoneyView(ledger: ledger, original: money)
             }
         case .leftover(let day):
             LeftoverView(ledger: ledger, day: day)

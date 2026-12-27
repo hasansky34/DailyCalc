@@ -31,6 +31,7 @@ Sign it with your own developer account and App Groups turned on. Without an App
 - **Left today** is today's limit, plus or minus what carried over, minus what counts today.
 - **A split purchase** is divided into equal parts, starting on the day you bought it. Cents that don't divide go to the first days.
 - **Leftover money** is added to the next day, unless you spread it or put it into a goal.
+- **Extra money** waits in its own pot and passes from month to month. When a day goes over, the pot pays the difference, and the day only goes into minus once the pot is empty.
 - **The month** counts each part of a split purchase in the month it falls in, including parts still to come.
 - **The pace warning** comes when at least a quarter of the monthly limit is spent and that is 10 points ahead of the calendar. It comes at most once a week.
 - **Goal money** was left over from earlier days, so spending it doesn't count towards the daily or monthly limit.

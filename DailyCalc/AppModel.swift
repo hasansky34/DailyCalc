@@ -6,6 +6,7 @@ import WidgetKit
 enum Sheet: Identifiable, Equatable {
     case newPurchase(shop: String)
     case purchase(UUID)
+    case addedMoney(UUID)
     case leftover(Day)
     case newGoal
     case editGoal(UUID)
@@ -17,6 +18,7 @@ enum Sheet: Identifiable, Equatable {
         switch self {
         case .newPurchase: "newPurchase"
         case .purchase(let id): "purchase-\(id)"
+        case .addedMoney(let id): "addedMoney-\(id)"
         case .leftover(let day): "leftover-\(day)"
         case .newGoal: "newGoal"
         case .editGoal(let id): "editGoal-\(id)"

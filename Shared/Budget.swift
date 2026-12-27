@@ -18,11 +18,15 @@ struct DaySummary: Equatable, Sendable {
     var spreadIn: Int
     /// Goal money that came back on this day.
     var returned: Int
+    /// What the extra pot paid because the day went over.
+    var fromExtra: Int
     var spent: Int
     /// The leftover you spread or saved afterwards.
     var movedOut: Int
+    /// What is still in the extra pot at the end of the day.
+    var extraLeft: Int
 
-    var available: Int { limit + carriedIn + spreadIn + returned }
+    var available: Int { limit + carriedIn + spreadIn + returned + fromExtra }
     var left: Int { available - spent }
     var carriedOut: Int { left - movedOut }
 }
@@ -70,6 +74,7 @@ extension Ledger {
         var spreadIn = spent
         var returned = spent
         var movedOut = spent
+        var extraIn = spent
 
         func add(_ amount: Int, on day: Day, to list: inout [Int]) {
             let index = day - startDay
@@ -88,17 +93,27 @@ extension Ledger {
                     add(part, on: decision.day + 1 + offset, to: &spreadIn)
                 }
             }
+            if decision.choice == .extra { add(decision.amount, on: decision.day + 1, to: &extraIn) }
         }
         for item in goalReturns {
             add(item.amount, on: item.day, to: &returned)
         }
+        for item in addedMoney {
+            add(item.amount, on: item.day, to: &extraIn)
+        }
 
         var carried = 0
+        var extra = 0
         return (0..<count).map { index in
             let day = startDay + index
+            let limit = dailyLimit(on: day)
+            extra += extraIn[index]
+            let short = spent[index] - (limit + carried + spreadIn[index] + returned[index])
+            let fromExtra = min(max(short, 0), extra)
+            extra -= fromExtra
             let summary = DaySummary(
-                day: day, limit: dailyLimit(on: day), carriedIn: carried, spreadIn: spreadIn[index],
-                returned: returned[index], spent: spent[index], movedOut: movedOut[index])
+                day: day, limit: limit, carriedIn: carried, spreadIn: spreadIn[index], returned: returned[index],
+                fromExtra: fromExtra, spent: spent[index], movedOut: movedOut[index], extraLeft: extra)
             carried = summary.carriedOut
             return summary
         }
@@ -106,7 +121,8 @@ extension Ledger {
 
     func summary(of day: Day) -> DaySummary {
         days(through: day).last ?? DaySummary(
-            day: day, limit: dailyLimit(on: day), carriedIn: 0, spreadIn: 0, returned: 0, spent: 0, movedOut: 0)
+            day: day, limit: dailyLimit(on: day), carriedIn: 0, spreadIn: 0, returned: 0,
+            fromExtra: 0, spent: 0, movedOut: 0, extraLeft: 0)
     }
 
     func summary(of month: Month, today: Day) -> MonthSummary {
@@ -135,6 +151,11 @@ extension Ledger {
         .sorted { $0.purchase.addedAt > $1.purchase.addedAt }
     }
 
+    /// Money added on `day`, newest first.
+    func moneyAdded(on day: Day) -> [AddedMoney] {
+        addedMoney.filter { $0.day == day }.sorted { $0.addedAt > $1.addedAt }
+    }
+
     func decision(for day: Day) -> LeftoverDecision? {
         decisions.first { $0.day == day }
     }
@@ -156,25 +177,28 @@ extension Ledger {
             .max { ($0.charged, $0.day) < ($1.charged, $1.day) }
     }
 
-    /// The smallest number of days that keeps every day at zero or above.
+    /// The smallest number of days that keeps every day at zero or above, counting the extra pot.
     /// `ignoring` leaves out the saved version of a purchase that is being edited.
     func fewestDays(for amount: Int, on day: Day, ignoring id: UUID? = nil) -> Int? {
         guard amount > 0 else { return nil }
         var other = self
         other.purchases.removeAll { $0.id == id }
-        let balances = other.days(through: day + Ledger.longestSplit - 1).filter { $0.day >= day }.map(\.left)
-        guard balances.count == Ledger.longestSplit else { return nil }
-        for count in 1...Ledger.longestSplit {
-            let parts = equalParts(amount, over: count)
-            var taken = 0
-            var fits = true
-            for (index, balance) in balances.enumerated() {
-                if index < count { taken += parts[index] }
-                if balance < taken { fits = false; break }
-            }
-            if fits { return count }
+
+        func fits(_ count: Int) -> Bool {
+            var test = other
+            test.purchases.append(Purchase(day: day, amount: amount, shop: "", splitDays: count))
+            return test.days(through: day + Ledger.longestSplit - 1).allSatisfy { $0.day < day || $0.left >= 0 }
         }
-        return nil
+
+        guard fits(Ledger.longestSplit) else { return nil }
+        // More days never make it harder, so halve the range each time.
+        var low = 1
+        var high = Ledger.longestSplit
+        while low < high {
+            let middle = (low + high) / 2
+            if fits(middle) { high = middle } else { low = middle + 1 }
+        }
+        return low
     }
 
     func saved(in goalID: UUID) -> Int {
@@ -247,6 +271,19 @@ extension Ledger {
         }
     }
 
+    /// Adds money to the extra pot, or replaces the entry with the same id.
+    mutating func save(_ money: AddedMoney) {
+        if let index = addedMoney.firstIndex(where: { $0.id == money.id }) {
+            addedMoney[index] = money
+        } else {
+            addedMoney.append(money)
+        }
+    }
+
+    mutating func deleteMoney(_ id: UUID) {
+        addedMoney.removeAll { $0.id == id }
+    }
+
     mutating func decide(_ choice: LeftoverDecision.Choice, for day: Day) {
         guard canChangeDecision(for: day) else { return }
         if case .goal(let id) = choice {
@@ -296,6 +333,7 @@ extension Ledger {
         }
         for i in decisions.indices { decisions[i].amount = scale(decisions[i].amount) }
         for i in goals.indices { goals[i].price = scale(goals[i].price) }
+        for i in addedMoney.indices { addedMoney[i].amount = scale(addedMoney[i].amount) }
         for i in goalReturns.indices { goalReturns[i].amount = scale(goalReturns[i].amount) }
     }
 

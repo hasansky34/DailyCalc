@@ -47,6 +47,8 @@ struct TodayView: View {
                     ForEach(parts) { PartRow(part: $0, currency: currency) }
                 }
 
+                AddedMoneySection(day: today, ledger: ledger)
+
                 let coming = comingDays(after: today)
                 if !coming.isEmpty {
                     Section {
@@ -92,6 +94,11 @@ struct TodayView: View {
                 .foregroundStyle(summary.left < 0 ? Color.overLimit : Color.primary)
                 .contentTransition(.numericText())
                 .animation(.default, value: summary.left)
+            if summary.extraLeft > 0 {
+                Text("+ \(currency.string(summary.extraLeft)) extra")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+            }
             if summary.left < 0 {
                 Label(summary.available < 0 ? "Still over from earlier days" : "Over today’s limit", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.weight(.semibold))
@@ -124,6 +131,7 @@ struct TodayView: View {
         if summary.carriedIn != 0 { pieces.append("\(currency.string(summary.carriedIn, signed: true)) from yesterday") }
         if summary.spreadIn > 0 { pieces.append("\(currency.string(summary.spreadIn, signed: true)) spread from earlier") }
         if summary.returned > 0 { pieces.append("\(currency.string(summary.returned, signed: true)) back from goals") }
+        if summary.fromExtra > 0 { pieces.append("\(currency.string(summary.fromExtra, signed: true)) from extra money") }
         return pieces.joined(separator: ", ")
     }
 

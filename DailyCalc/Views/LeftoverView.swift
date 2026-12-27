@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Asks where the money left at the end of a day goes.
 struct LeftoverView: View {
-    private enum Pick: Hashable { case keep, spread, goal(UUID) }
+    private enum Pick: Hashable { case keep, spread, extra, goal(UUID) }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +23,8 @@ struct LeftoverView: View {
             days = count
         case .goal(let id):
             pick = .goal(id)
+        case .extra:
+            pick = .extra
         case .keep, nil:
             break
         }
@@ -82,6 +84,7 @@ struct LeftoverView: View {
                         .monospacedDigit()
                 }
             }
+            row("Add it to extra money", .extra, detail: "Waits until you go over your limit")
         }
         Section("Put it into a goal") {
             ForEach(openGoals) { goal in
@@ -128,6 +131,7 @@ struct LeftoverView: View {
         switch pick {
         case .keep: .keep
         case .spread: .spread(days: spreadDays)
+        case .extra: .extra
         case .goal(let id): .goal(id)
         }
     }

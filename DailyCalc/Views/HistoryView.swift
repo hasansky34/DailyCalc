@@ -67,8 +67,14 @@ struct HistoryView: View {
                 .foregroundStyle(day.left < 0 ? Color.overLimit : Color.secondary)
         } label: {
             Text(day.day.name(today: model.today))
-            Text("\(currency.string(day.spent)) spent")
+            Text(subtitle(day))
         }
+    }
+
+    private func subtitle(_ day: DaySummary) -> String {
+        let added = ledger.moneyAdded(on: day.day).reduce(0) { $0 + $1.amount }
+        let spent = "\(currency.string(day.spent)) spent"
+        return added > 0 ? "\(spent), \(currency.string(added)) added" : spent
     }
 
     private var months: [MonthGroup] {
@@ -108,6 +114,7 @@ struct DayView: View {
                 if summary.carriedIn != 0 { amountRow("From the day before", summary.carriedIn, signed: true) }
                 if summary.spreadIn > 0 { amountRow("Spread from earlier", summary.spreadIn, signed: true) }
                 if summary.returned > 0 { amountRow("Back from goals", summary.returned, signed: true) }
+                if summary.fromExtra > 0 { amountRow("From extra money", summary.fromExtra, signed: true) }
                 amountRow("Spent", -summary.spent)
                 amountRow("Left", summary.left).fontWeight(.semibold)
             }
@@ -116,6 +123,7 @@ struct DayView: View {
                     ForEach(parts) { PartRow(part: $0, currency: ledger.currency) }
                 }
             }
+            AddedMoneySection(day: day, ledger: ledger)
             if day < model.today && summary.left != 0 {
                 Section("What happened to it") {
                     Text(outcome(summary))
@@ -144,6 +152,8 @@ struct DayView: View {
             return "It was added to the next day."
         case .spread(let days):
             return "\(currency.string(decision.amount)) was spread over \(dayCount(days))."
+        case .extra:
+            return "\(currency.string(decision.amount)) went to your extra money."
         case .goal(let id):
             let name = ledger.goals.first { $0.id == id }?.name ?? "a deleted goal"
             return "\(currency.string(decision.amount)) went to \(name)."
