@@ -1,0 +1,35 @@
+name: Simulator check
+on:
+  push:
+    branches: [simulator-check]
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and photograph
+        run: |
+          set -x
+          xcodebuild -project DailyCalc.xcodeproj -target DailyCalc -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/build" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | tail -3
+          xcrun simctl list devices available | grep iPhone | head -20
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];r=sorted(k for k in d if 'iOS-27' in k and any('iPhone' in x['name'] for x in d[k]))[-1];n=[x for x in d[r] if 'Pro' in x['name'] and 'Max' not in x['name']] or [x for x in d[r] if 'iPhone' in x['name']];print(n[0]['udid'])")
+          ID=com.dailycalc.k7m3x9; mkdir shots
+          xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b
+          xcrun simctl status_bar $DEV override --time 9:41 --batteryLevel 100 || true
+          xcrun simctl install $DEV build/Debug-iphonesimulator/DailyCalc.app
+          shot() { sleep ${2:-4}; xcrun simctl io $DEV screenshot shots/$1.png; }
+          fresh() { xcrun simctl terminate $DEV $ID || true; xcrun simctl launch $DEV $ID; }
+          fresh; shot 1-setup 25
+          DATA=$(xcrun simctl get_app_container $DEV $ID data)
+          put() { xcrun simctl terminate $DEV $ID || true; find "$(dirname "$(dirname "$(dirname "$DATA")")")" -name ledger.json -delete; mkdir -p "$DATA/Documents"; cp check/$1.json "$DATA/Documents/ledger.json"; }
+          put ledger; fresh; shot 2-today 8
+          xcrun simctl openurl $DEV dailycalc://add; shot 3-add 8
+          xcrun simctl ui $DEV appearance dark; fresh; shot 4-today-dark 6
+          xcrun simctl ui $DEV appearance light; put over; fresh; shot 5-over 6
+          xcrun simctl ui $DEV content_size accessibility-extra-extra-large; put ledger; fresh; shot 6-largetext 6
+          xcrun simctl openurl $DEV dailycalc://add; shot 7-add-largetext 6
+          find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$DEV" -name 'DailyCalc*.ips' 2>/dev/null | head | while read f; do echo "CRASH $f"; head -c 3000 "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
