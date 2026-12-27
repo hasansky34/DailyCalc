@@ -27,6 +27,7 @@ struct AddedMoneySection: View {
                     }
                 }
             }
+            .listRowBackground(Color.card)
         }
     }
 }

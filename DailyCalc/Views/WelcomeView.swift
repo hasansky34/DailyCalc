@@ -14,6 +14,7 @@ struct WelcomeView: View {
                 } footer: {
                     Text("What you want to spend each month, without fixed bills like rent. Each day gets an equal share of what’s left.")
                 }
+                .listRowBackground(Color.card)
                 Section {
                     MoneyField(title: "Spent so far", amount: $spentBefore, currency: currency)
                 } header: {
@@ -25,12 +26,15 @@ struct WelcomeView: View {
                         Text("What you’ve already spent this month. A rough number is fine.")
                     }
                 }
+                .listRowBackground(Color.card)
                 Section {
                     CurrencyPicker(currency: $currency)
                 } footer: {
                     Text("Next, your iPhone asks about notifications. Daily Calc uses them to tell you when a purchase puts you over, and when 70% of the month is spent.")
                 }
+                .listRowBackground(Color.card)
             }
+            .softPage()
             .navigationTitle("Set your limit")
             .safeAreaBar(edge: .bottom) {
                 VStack(spacing: 8) {

@@ -7,14 +7,14 @@ struct GoalsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !open.isEmpty {
+                // Each goal is a card of its own.
+                ForEach(open) { goal in
                     Section {
-                        ForEach(open) { goal in
-                            NavigationLink(value: goal.id) {
-                                GoalProgress(goal: goal, saved: ledger.saved(in: goal.id), currency: ledger.currency)
-                            }
+                        NavigationLink(value: goal.id) {
+                            GoalProgress(goal: goal, saved: ledger.saved(in: goal.id), currency: ledger.currency)
                         }
                     }
+                    .listRowBackground(Color.card)
                 }
                 if !finished.isEmpty {
                     Section("Bought") {
@@ -27,9 +27,11 @@ struct GoalsView: View {
                             }
                         }
                     }
+                    .listRowBackground(Color.card)
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(12)
             .overlay {
                 if ledger.goals.isEmpty {
                     ContentUnavailableView {
@@ -43,9 +45,8 @@ struct GoalsView: View {
                     }
                 }
             }
-            .navigationTitle("Goals")
-            .toolbarTitleDisplayMode(.inlineLarge)
-            .contentMargins(.top, 12, for: .scrollContent)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .heroPage("Goals")
             .navigationDestination(for: UUID.self) { id in
                 if let goal = ledger.goals.first(where: { $0.id == id }) { GoalView(ledger: ledger, goal: goal) }
             }
@@ -70,17 +71,37 @@ private struct GoalProgress: View {
     let currency: Currency
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(goal.name)
-            ProgressView(value: goal.price > 0 ? min(Double(max(saved, 0)) / Double(goal.price), 1) : 0)
-                .accessibilityHidden(true)
-            Text("\(currency.string(saved)) of \(currency.string(goal.price)) saved")
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+        HStack(spacing: 16) {
+            GoalRing(fraction: share(saved, of: goal.price), lineWidth: 8, font: .footnote)
+                .frame(width: 66, height: 66)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(goal.name).font(.headline)
+                Text("\(currency.string(saved)) of \(currency.string(goal.price)) saved")
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A ring with the percentage in it. It rounds down, so 100% means that everything is saved.
+private struct GoalRing: View {
+    let fraction: Double
+    let lineWidth: CGFloat
+    let font: Font
+
+    var body: some View {
+        Text("\(Int(fraction * 100 + 0.000_001))%")
+            .font(font.weight(.semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .padding(lineWidth * 1.6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MoneyRing(fraction: fraction, lineWidth: lineWidth) }
     }
 }
 
@@ -99,11 +120,27 @@ private struct GoalView: View {
     var body: some View {
         List {
             Section {
-                GoalProgress(goal: goal, saved: saved, currency: ledger.currency)
+                VStack(spacing: 14) {
+                    GoalRing(fraction: share(saved, of: goal.price), lineWidth: 15, font: .largeTitle)
+                        .frame(width: 170, height: 170)
+                    VStack(spacing: 2) {
+                        Text("\(ledger.currency.string(saved)) of \(ledger.currency.string(goal.price)) saved")
+                            .font(.headline)
+                            .monospacedDigit()
+                        Text(saved < goal.price ? "\(ledger.currency.string(goal.price - saved)) to go" : "You have enough to buy it")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .combine)
             }
+            .listRowBackground(Color.card)
             Section {
                 Button("I bought it") { model.open(.boughtGoal(goal.id)) }
             }
+            .listRowBackground(Color.card)
             if !deposits.isEmpty {
                 Section("Saved") {
                     ForEach(deposits, id: \.day) { deposit in
@@ -112,6 +149,7 @@ private struct GoalView: View {
                         }
                     }
                 }
+                .listRowBackground(Color.card)
             }
             Section {
                 Button("Delete goal", role: .destructive) { asksToDelete = true }
@@ -124,7 +162,10 @@ private struct GoalView: View {
                         if saved > 0 { Text("The \(ledger.currency.string(saved)) you saved is added to today.") }
                     }
             }
+            .listRowBackground(Color.card)
         }
+        .listStyle(.insetGrouped)
+        .softPage()
         .navigationTitle(goal.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

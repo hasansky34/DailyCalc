@@ -37,6 +37,12 @@ Sign it with your own developer account and App Groups turned on. Without an App
 - **The month alert** comes once, when 70% of the monthly limit is spent.
 - **A new monthly limit** starts on the day you change it.
 
+## What the screens show
+
+- **Today:** a ring with what's left today, a bar for the month and a graph of the last 7 days. The background turns warm when you go over.
+- **History:** one bar for every day of the month. Swipe for earlier months and tap a day to open it.
+- **Goals:** a card with a ring for each thing you save for.
+
 ## Where things are
 
 - `Shared`: the money rules and the saved file, used by the app and the widget
