@@ -7,6 +7,9 @@ extension Color {
     /// "Over the limit" on glass. It stands out on both the blue-green and the warm background.
     static let alert = Color(red: 1, green: 0.88, blue: 0.55)
 
+    /// Less important text on glass. The system's grey is too faint on the colors.
+    static let soft = Color.white.opacity(0.88)
+
     fileprivate init(hex: Int) {
         self.init(
             red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
@@ -27,7 +30,6 @@ private struct Backdrop: View {
                 .opacity(isOver ? 1 : 0)
         }
         .animation(.easeInOut(duration: 0.6), value: isOver)
-        .ignoresSafeArea()
     }
 
     private func mesh(_ colors: [Int]) -> MeshGradient {
@@ -69,10 +71,55 @@ private struct Backdrop: View {
     ]
 }
 
+/// The same colors once more, over the top of the page. What scrolls up melts into them before it
+/// reaches the clock, so no bar is needed there.
+private struct TopFade: View {
+    let isOver: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let height = geometry.safeAreaInsets.top + 14
+            Backdrop(isOver: isOver)
+                .mask(alignment: .top) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.black, location: 0),
+                            .init(color: Color.black, location: 0.62),
+                            .init(color: Color.clear, location: 1)
+                        ],
+                        startPoint: .top, endPoint: .bottom)
+                        .frame(height: height)
+                }
+                .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct DeepBackgroundKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    /// Whether the colors behind the glass are the ones for dark mode.
+    var hasDeepBackground: Bool {
+        get { self[DeepBackgroundKey.self] }
+        set { self[DeepBackgroundKey.self] = newValue }
+    }
+}
+
 private struct GlassPage: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     let title: String
     let isMain: Bool
     let isOver: Bool
+
+    init(title: String, isMain: Bool, isOver: Bool) {
+        self.title = title
+        self.isMain = isMain
+        self.isOver = isOver
+    }
 
     func body(content: Content) -> some View {
         content
@@ -80,25 +127,74 @@ private struct GlassPage: ViewModifier {
             // Every row is a piece of glass of its own, like the notifications on the Lock Screen.
             .listRowSpacing(8)
             .listSectionSpacing(12)
-            .foregroundStyle(Color.white, Color.white.opacity(0.92))
+            .foregroundStyle(Color.white, Color.soft)
             .tint(Color.white)
+            .environment(\.hasDeepBackground, scheme == .dark)
             // The background is deep in light mode too, so what's on it always uses the dark mode colors.
             .environment(\.colorScheme, .dark)
-            .background { Backdrop(isOver: isOver) }
+            .scrollEdgeEffectHidden(true, for: .top)
+            .background { Backdrop(isOver: isOver).ignoresSafeArea() }
+            .overlay { TopFade(isOver: isOver) }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar {
-                ToolbarItem(placement: isMain ? .topBarLeading : .principal) {
-                    Text(title)
-                        .font(isMain ? .title.bold() : .headline)
-                        .foregroundStyle(Color.white)
-                        .fixedSize(horizontal: isMain, vertical: false)
-                        .accessibilityAddTraits(.isHeader)
+                if !isMain {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(Color.white)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 }
-                .sharedBackgroundVisibility(.hidden)
             }
+            // The main screens have their title in the page, where it scrolls away with the rest.
+            .toolbarVisibility(isMain ? .hidden : .visible, for: .navigationBar)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
+    }
+}
+
+/// A card of clear glass. The glass only lights up at the top and the bottom, so a fill and an even
+/// edge make the sides visible too.
+private struct GlassCard: View {
+    @Environment(\.hasDeepBackground) private var isDeep
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 26)
+        shape
+            .fill(isDeep ? Color.white.opacity(0.1) : Color.black.opacity(0.2))
+            .overlay {
+                shape.strokeBorder(Color.white.opacity(isDeep ? 0.28 : 0.42), lineWidth: 1)
+            }
+            .glassEffect(.clear, in: .rect(cornerRadius: 26))
+    }
+}
+
+/// The title of a main screen, with its button. It is the first row of the list.
+struct PageHeader<Action: View>: View {
+    let title: LocalizedStringKey
+    let action: Action
+
+    init(_ title: LocalizedStringKey, @ViewBuilder action: () -> Action) {
+        self.title = title
+        self.action = action()
+    }
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.largeTitle.bold())
+                .foregroundStyle(Color.white)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            action
+                .buttonStyle(.glass)
+                .controlSize(.large)
+        }
+        .frame(minHeight: 50)
+        .plainRow()
     }
 }
 
@@ -113,12 +209,16 @@ extension View {
         modifier(GlassPage(title: title, isMain: false, isOver: false))
     }
 
-    /// Clear glass behind each row of a section, dimmed a little so that small text stays readable.
+    /// Clear glass behind each row of a section.
     func glassRows() -> some View {
-        listRowBackground(
-            RoundedRectangle(cornerRadius: 26)
-                .fill(Color.black.opacity(0.16))
-                .glassEffect(.clear, in: .rect(cornerRadius: 26)))
+        listRowBackground(GlassCard())
+            .listRowSeparator(.hidden)
+    }
+
+    /// A row that lies directly on the background.
+    func plainRow() -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
 

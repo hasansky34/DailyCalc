@@ -89,7 +89,7 @@ struct DayChart: View {
             if style == .week {
                 Text(day.date.formatted(.dateTime.weekday(.narrow)))
                     .fontWeight(day == today ? .bold : .regular)
-                Text(currency.whole(days.first { $0.day == day }?.spent ?? 0))
+                Text(currency.whole((days.first { $0.day == day }?.spent ?? 0) + currency.unit / 2))
                     .fontWeight(.semibold)
                     .monospacedDigit()
             } else {
@@ -97,7 +97,7 @@ struct DayChart: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(day == today ? Color.primary : Color.secondary)
+        .foregroundStyle(day == today ? Color.white : Color.soft)
     }
 
     private func color(_ day: DaySummary) -> Color {
@@ -152,7 +152,7 @@ struct ChartKey: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.soft)
         .accessibilityHidden(true)
     }
 }

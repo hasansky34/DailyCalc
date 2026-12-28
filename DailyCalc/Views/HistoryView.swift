@@ -4,6 +4,7 @@ struct HistoryView: View {
     @Environment(AppModel.self) private var model
     @State private var path: [Day] = []
     @State private var shown: Month?
+    @State private var isSearching = false
     let ledger: Ledger
 
     init(ledger: Ledger) {
@@ -16,8 +17,15 @@ struct HistoryView: View {
 
         NavigationStack(path: $path) {
             List {
-                Section { graph(days) }
-                    .glassRows()
+                Section {
+                    PageHeader("History") {
+                        Button("Search", systemImage: "magnifyingglass") { isSearching = true }
+                            .labelStyle(.iconOnly)
+                            .buttonBorderShape(.circle)
+                    }
+                    graph(days)
+                        .glassRows()
+                }
 
                 Section {
                     ForEach((days[month] ?? []).reversed(), id: \.day) { day in
@@ -27,18 +35,10 @@ struct HistoryView: View {
                 .glassRows()
             }
             .listStyle(.insetGrouped)
-            .contentMargins(.top, 8, for: .scrollContent)
+            .contentMargins(.top, 0, for: .scrollContent)
             .glassPage("History")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        SearchView(ledger: ledger)
-                    } label: {
-                        Label("Search", systemImage: "magnifyingglass")
-                    }
-                }
-            }
             .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
+            .navigationDestination(isPresented: $isSearching) { SearchView(ledger: ledger) }
         }
     }
 
@@ -64,7 +64,7 @@ struct HistoryView: View {
                     .foregroundStyle(summary.left < 0 ? Color.alert : Color.primary)
                 Text(details(summary))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.soft)
                     .multilineTextAlignment(.center)
             }
             .accessibilityElement(children: .combine)
@@ -91,7 +91,7 @@ struct HistoryView: View {
             AmountRow {
                 Text("Tap a day to open it")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.soft)
             } trailing: {
                 ChartKey(showsOver: (days[month] ?? []).contains { $0.left < 0 })
             }
@@ -131,10 +131,11 @@ struct HistoryView: View {
                  ? "\(currency.string(day.left)) left"
                  : currency.string(day.left, signed: true))
                 .monospacedDigit()
-                .foregroundStyle(day.left < 0 ? Color.alert : Color.secondary)
+                .foregroundStyle(day.left < 0 ? Color.alert : Color.soft)
         } label: {
             Text(day.day.name(today: model.today))
             Text(subtitle(day))
+                .foregroundStyle(Color.soft)
         }
     }
 
@@ -218,7 +219,7 @@ struct DayView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(summary.left < 0 ? "Over the limit" : "Left")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.soft)
                             Text(ledger.currency.string(abs(summary.left)))
                                 .font(.title.weight(.semibold))
                                 .monospacedDigit()
@@ -264,7 +265,9 @@ struct DayView: View {
 
     private func amountRow(_ title: String, _ amount: Int, signed: Bool = false) -> some View {
         LabeledContent(title) {
-            Text(ledger.currency.string(amount, signed: signed)).monospacedDigit()
+            Text(ledger.currency.string(amount, signed: signed))
+                .monospacedDigit()
+                .foregroundStyle(Color.soft)
         }
     }
 

@@ -147,7 +147,7 @@ struct PartRow: View {
                     if !detail.isEmpty {
                         Text(detail)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.soft)
                     }
                 }
             } trailing: {

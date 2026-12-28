@@ -19,10 +19,13 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
+                    PageHeader("Today") {
+                        Button("Settings", systemImage: "gearshape") { model.open(.settings) }
+                            .labelStyle(.iconOnly)
+                            .buttonBorderShape(.circle)
+                    }
                     hero(summary, month: month, tomorrow: ledger.summary(of: today + 1).left)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .plainRow()
                 }
 
                 if let biggest = ledger.purchaseToSplit(today: today) {
@@ -36,7 +39,7 @@ struct TodayView: View {
                                     .lineLimit(1)
                                 Text("Otherwise it lowers all the days left this month.")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.soft)
                             }
                         }
                     }
@@ -57,7 +60,7 @@ struct TodayView: View {
                 Section {
                     if parts.isEmpty {
                         Text("Nothing yet today")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.soft)
                     }
                     ForEach(parts) { PartRow(part: $0, currency: currency) }
                 } header: {
@@ -77,6 +80,7 @@ struct TodayView: View {
                             } label: {
                                 Text(day.day.name(today: today))
                                 Text("\(currency.string(day.spent)) taken by split purchases")
+                                    .foregroundStyle(Color.soft)
                             }
                         }
                     } header: {
@@ -88,11 +92,6 @@ struct TodayView: View {
             .listStyle(.insetGrouped)
             .contentMargins(.top, 0, for: .scrollContent)
             .glassPage("Today", isOver: summary.left < 0)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { model.open(.settings) }
-                }
-            }
             .navigationDestination(for: Day.self) { DayView(ledger: ledger, day: $0) }
         }
     }
@@ -229,7 +228,7 @@ private struct MonthRow: View {
             if endsToday && summary.left > 0 {
                 Text("The month ends today. What’s left becomes extra money.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.soft)
             }
         }
         .padding(.vertical, 6)

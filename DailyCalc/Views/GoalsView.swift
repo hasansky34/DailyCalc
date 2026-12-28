@@ -7,6 +7,14 @@ struct GoalsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    PageHeader("Goals") {
+                        // In words, because the round + below adds a purchase. The empty screen has its own button.
+                        if !ledger.goals.isEmpty {
+                            Button("New goal") { model.open(.newGoal) }
+                        }
+                    }
+                }
                 // Each goal is a card of its own.
                 ForEach(open) { goal in
                     Section {
@@ -21,6 +29,7 @@ struct GoalsView: View {
                         ForEach(finished) { goal in
                             LabeledContent(goal.name) {
                                 Text(goal.finishedOn?.name(today: model.today) ?? "")
+                                    .foregroundStyle(Color.soft)
                             }
                             .swipeActions(allowsFullSwipe: false) {
                                 Button("Delete", role: .destructive) { model.change { $0.deleteGoal(goal.id, today: $1) } }
@@ -46,18 +55,10 @@ struct GoalsView: View {
                     }
                 }
             }
-            .contentMargins(.top, 8, for: .scrollContent)
+            .contentMargins(.top, 0, for: .scrollContent)
             .glassPage("Goals")
             .navigationDestination(for: UUID.self) { id in
                 if let goal = ledger.goals.first(where: { $0.id == id }) { GoalView(ledger: ledger, goal: goal) }
-            }
-            .toolbar {
-                // In words, because the round + below adds a purchase. The empty screen has its own button.
-                if !ledger.goals.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("New goal") { model.open(.newGoal) }
-                    }
-                }
             }
         }
     }
@@ -80,7 +81,7 @@ private struct GoalProgress: View {
                 Text("\(currency.string(saved)) of \(currency.string(goal.price)) saved")
                     .font(.subheadline)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.soft)
             }
         }
         .padding(.vertical, 8)
@@ -130,7 +131,7 @@ private struct GoalView: View {
                             .monospacedDigit()
                         Text(saved < goal.price ? "\(ledger.currency.string(goal.price - saved)) to go" : "You have enough to buy it")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.soft)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -146,7 +147,9 @@ private struct GoalView: View {
                 Section {
                     ForEach(deposits, id: \.day) { deposit in
                         LabeledContent("Left from \(deposit.day.date.formatted(.dateTime.day().month(.abbreviated)))") {
-                            Text(ledger.currency.string(deposit.amount, signed: true)).monospacedDigit()
+                            Text(ledger.currency.string(deposit.amount, signed: true))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.soft)
                         }
                     }
                 } header: {
