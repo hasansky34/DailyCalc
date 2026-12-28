@@ -50,9 +50,10 @@ struct DayChart: View {
         .chartXScale(domain: keys)
         .chartYScale(domain: 0...top)
         .chartXAxis {
-            AxisMarks(values: labelled) { value in
+            AxisMarks(values: keys) { value in
                 AxisValueLabel(collisionResolution: .disabled) {
-                    if let key = value.as(String.self), let day = Day(key) { label(day) }
+                    // The graph makes a mark for every day, also when it gets a shorter list of values.
+                    if let key = value.as(String.self), let day = Day(key), hasLabel(day) { label(day) }
                 }
             }
         }
@@ -121,11 +122,9 @@ struct DayChart: View {
         (places.lowerBound.ordinal...places.upperBound.ordinal).map { Day(ordinal: $0).description }
     }
 
-    private var labelled: [String] {
-        switch style {
-        case .week: days.map(\.day.description)
-        case .month: [0, 9, 19, 29].map { places.lowerBound + $0 }.filter { $0 <= places.upperBound }.map(\.description)
-        }
+    /// All seven days of a week. A month only has room for 1, 10, 20 and 30.
+    private func hasLabel(_ day: Day) -> Bool {
+        style == .week || [1, 10, 20, 30].contains(day - day.month.firstDay + 1)
     }
 
     private var daysToCome: [Day] {

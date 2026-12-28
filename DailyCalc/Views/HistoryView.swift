@@ -111,6 +111,8 @@ struct HistoryView: View {
         }
         .buttonStyle(.borderless)
         .disabled(target == nil)
+        // White text doesn't dim by itself when the button is off.
+        .opacity(target == nil ? 0.3 : 1)
     }
 
     private func details(_ summary: MonthSummary) -> String {
@@ -131,6 +133,7 @@ struct HistoryView: View {
                  ? "\(currency.string(day.left)) left"
                  : currency.string(day.left, signed: true))
                 .monospacedDigit()
+                .fontWeight(day.left < 0 ? .semibold : .regular)
                 .foregroundStyle(day.left < 0 ? Color.alert : Color.soft)
         } label: {
             Text(day.day.name(today: model.today))
