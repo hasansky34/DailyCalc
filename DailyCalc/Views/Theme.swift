@@ -5,10 +5,10 @@ extension Color {
     static let page = Color("Page")
     static let card = Color("Card")
     /// "Over the limit" on glass. It stands out on both the blue-green and the warm background.
-    static let alert = Color(red: 1, green: 0.88, blue: 0.55)
+    static let alert = Color(red: 1, green: 0.84, blue: 0.35)
 
     /// Less important text on glass. The system's grey is too faint on the colors.
-    static let soft = Color.white.opacity(0.88)
+    static let soft = Color.white.opacity(0.96)
 
     fileprivate init(hex: Int) {
         self.init(
@@ -48,8 +48,8 @@ private struct Backdrop: View {
     private static let calmLight = [
         0x359CD6, 0x2C98D4, 0x3698DA,
         0x0F88A0, 0x007A74, 0x1586BC,
-        0x1A8069, 0x007C86, 0x1B85C2,
-        0x1A7FB4, 0x117F92, 0x2C83C6
+        0x0F6A58, 0x006772, 0x0F6CA6,
+        0x11699A, 0x0B6A7C, 0x1D6CAC
     ]
     private static let calmDark = [
         0x02101C, 0x031E33, 0x02121F,
@@ -156,17 +156,17 @@ private struct GlassPage: ViewModifier {
     }
 }
 
-/// A card of clear glass. The glass only lights up at the top and the bottom, so a fill and an even
-/// edge make the sides visible too.
+/// A card of frosted glass, as milky as the music player on the Lock Screen: about a quarter white over
+/// the colors, with an even edge because the glass itself only lights up at the top and the bottom.
 private struct GlassCard: View {
     @Environment(\.hasDeepBackground) private var isDeep
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 26)
         shape
-            .fill(isDeep ? Color.white.opacity(0.1) : Color.black.opacity(0.2))
+            .fill(Color.white.opacity(isDeep ? 0.2 : 0.27))
             .overlay {
-                shape.strokeBorder(Color.white.opacity(isDeep ? 0.28 : 0.42), lineWidth: 1)
+                shape.strokeBorder(Color.white.opacity(isDeep ? 0.34 : 0.5), lineWidth: 1)
             }
             .glassEffect(.clear, in: .rect(cornerRadius: 26))
     }

@@ -96,13 +96,13 @@ struct DayChart: View {
                 Text(String(day - day.month.firstDay + 1))
             }
         }
-        .font(.caption)
+        .font(.caption.weight(.medium))
         .foregroundStyle(day == today ? Color.white : Color.soft)
     }
 
     private func color(_ day: DaySummary) -> Color {
         if day.left < 0 { return .alert }
-        return style == .week && day.day != today ? .white.opacity(0.6) : .white
+        return style == .week && day.day != today ? .white.opacity(0.65) : .white
     }
 
     private func description(_ day: DaySummary) -> String {
