@@ -158,8 +158,8 @@ private struct GoalView: View {
                 .glassRows()
             }
             Section {
-                Button("Delete goal", role: .destructive) { asksToDelete = true }
-                    .foregroundStyle(Color.alert)
+                Button("Delete goal", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                    .foregroundStyle(Color.white)
                     .confirmationDialog("Delete \(goal.name)?", isPresented: $asksToDelete, titleVisibility: .visible) {
                         Button("Delete goal", role: .destructive) {
                             dismiss()

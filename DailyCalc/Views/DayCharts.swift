@@ -31,7 +31,8 @@ struct DayChart: View {
                     y: .value("Limit", units(day.available)),
                     width: .ratio(style == .week ? 0.8 : 1),
                     height: .fixed(2))
-                    .foregroundStyle(Color.primary.opacity(0.55))
+                    // White would vanish on the yellow of a day that went over.
+                    .foregroundStyle(day.left < 0 ? Color.black.opacity(0.6) : Color.white.opacity(0.7))
                     .accessibilityHidden(true)
             }
             if let expected {
@@ -59,9 +60,12 @@ struct DayChart: View {
             if style == .month {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                     AxisGridLine()
+                        .foregroundStyle(Color.white.opacity(0.2))
                     AxisValueLabel {
                         if let amount = value.as(Double.self) {
                             Text(currency.string(Int((amount * Double(currency.unit)).rounded())))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.soft)
                         }
                     }
                 }
@@ -89,7 +93,8 @@ struct DayChart: View {
             if style == .week {
                 Text(day.date.formatted(.dateTime.weekday(.narrow)))
                     .fontWeight(day == today ? .bold : .regular)
-                Text(currency.whole((days.first { $0.day == day }?.spent ?? 0) + currency.unit / 2))
+                // Nothing under the days before the first one: the app doesn't know what you spent then.
+                Text(days.first { $0.day == day }.map { currency.whole($0.spent + currency.unit / 2) } ?? " ")
                     .fontWeight(.semibold)
                     .monospacedDigit()
             } else {
@@ -141,7 +146,7 @@ struct ChartKey: View {
     var body: some View {
         HStack(spacing: 14) {
             HStack(spacing: 5) {
-                Capsule().fill(Color.primary.opacity(0.55)).frame(width: 16, height: 2)
+                Capsule().fill(Color.white.opacity(0.7)).frame(width: 16, height: 2)
                 Text("limit")
             }
             if showsOver {
@@ -151,7 +156,7 @@ struct ChartKey: View {
                 }
             }
         }
-        .font(.footnote)
+        .font(.footnote.weight(.medium))
         .foregroundStyle(Color.soft)
         .accessibilityHidden(true)
     }

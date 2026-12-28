@@ -99,7 +99,6 @@ struct MoneyField: View {
                     .focused($isTyping)
                     .accessibilityLabel("\(title), \(currency.name)")
                 Text(currency.symbol)
-                    .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
         }

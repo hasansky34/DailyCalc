@@ -90,7 +90,7 @@ struct HistoryView: View {
 
             AmountRow {
                 Text("Tap a day to open it")
-                    .font(.footnote)
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.soft)
             } trailing: {
                 ChartKey(showsOver: (days[month] ?? []).contains { $0.left < 0 })
@@ -168,24 +168,30 @@ private struct SearchView: View {
                         model.open(.purchase(purchase.id))
                     } label: {
                         LabeledContent {
-                            Text(ledger.currency.string(purchase.amount)).monospacedDigit()
+                            Text(ledger.currency.string(purchase.amount))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white)
                         } label: {
                             Text(purchase.displayName)
+                                .foregroundStyle(Color.white)
                             Text(purchase.day.name(today: model.today))
+                                .foregroundStyle(Color.soft)
                         }
-                        .foregroundStyle(Color.primary)
                     }
                 }
             }
-            .listRowBackground(Color.card)
+            .glassRows()
         }
         .overlay {
-            if !search.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: search) }
+            if ledger.purchases.isEmpty {
+                ContentUnavailableView(
+                    "No purchases yet", systemImage: "cart", description: Text("Tap + to add one."))
+            } else if matches.isEmpty {
+                ContentUnavailableView.search(text: search)
+            }
         }
         .listStyle(.insetGrouped)
-        .softPage()
-        .navigationTitle("Search")
-        .navigationBarTitleDisplayMode(.inline)
+        .glassSubpage("Search")
         .searchable(
             text: $search, isPresented: $isSearching,
             placement: .navigationBarDrawer(displayMode: .always), prompt: "Shops")
@@ -254,7 +260,7 @@ struct DayView: View {
                         Button("Save it for a goal") { model.open(.leftover(day)) }
                     }
                 } header: {
-                    GlassHeader("What happened to it")
+                    GlassHeader("Where it went")
                 }
                 .glassRows()
             }

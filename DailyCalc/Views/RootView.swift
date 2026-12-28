@@ -51,8 +51,14 @@ private struct MainTabs: View {
             Tab("Today", systemImage: "sun.max", value: Screen.today) { TodayView(ledger: ledger) }
             Tab("History", systemImage: "calendar", value: Screen.history) { HistoryView(ledger: ledger) }
             Tab("Goals", systemImage: "target", value: Screen.goals) { GoalsView(ledger: ledger) }
-            Tab("Add", systemImage: "plus", value: Screen.add, role: addRole) {
+            Tab(value: Screen.add, role: addRole) {
                 Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            } label: {
+                Label {
+                    Text("Add")
+                } icon: {
+                    Image(uiImage: MainTabs.addSymbol)
+                }
             }
         }
         .onChange(of: screen) { old, new in
@@ -62,6 +68,16 @@ private struct MainTabs: View {
             model.open(.newPurchase(shop: ""))
         }
     }
+
+    /// A white disc with a teal +, so that the most used button stands out from the bar. The bar draws
+    /// symbols in one color unless they are images with colors of their own.
+    private static let addSymbol: UIImage = {
+        let teal = UIColor(red: 0, green: 0.4, blue: 0.37, alpha: 1)
+        let style = UIImage.SymbolConfiguration(pointSize: 34, weight: .semibold)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [teal, .white]))
+        let symbol = UIImage(systemName: "plus.circle.fill", withConfiguration: style) ?? UIImage()
+        return symbol.withRenderingMode(.alwaysOriginal)
+    }()
 
     /// iOS 27 has a role for the separate round button. On iOS 26 the search role gives the same shape.
     private var addRole: TabRole {

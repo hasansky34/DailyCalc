@@ -1,11 +1,11 @@
 import SwiftUI
 
 extension Color {
-    /// The page and the cards of the quiet screens: the start and the search.
-    static let page = Color("Page")
-    static let card = Color("Card")
     /// "Over the limit" on glass. It stands out on both the blue-green and the warm background.
     static let alert = Color(red: 1, green: 0.84, blue: 0.35)
+
+    /// Text and symbols on a white button.
+    static let deepTeal = Color(hex: 0x00665E)
 
     /// Less important text on glass. The system's grey is too faint on the colors.
     static let soft = Color.white.opacity(0.96)
@@ -47,7 +47,7 @@ private struct Backdrop: View {
     // White text has to stay readable on every one of these, also with glass on top.
     private static let calmLight = [
         0x359CD6, 0x2C98D4, 0x3698DA,
-        0x0F88A0, 0x007A74, 0x1586BC,
+        0x0B7A92, 0x007A74, 0x1178AC,
         0x0F6A58, 0x006772, 0x0F6CA6,
         0x11699A, 0x0B6A7C, 0x1D6CAC
     ]
@@ -160,15 +160,23 @@ private struct GlassPage: ViewModifier {
 /// the colors, with an even edge because the glass itself only lights up at the top and the bottom.
 private struct GlassCard: View {
     @Environment(\.hasDeepBackground) private var isDeep
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 26)
         shape
-            .fill(Color.white.opacity(isDeep ? 0.2 : 0.27))
+            .fill(fill)
             .overlay {
                 shape.strokeBorder(Color.white.opacity(isDeep ? 0.34 : 0.5), lineWidth: 1)
             }
             .glassEffect(.clear, in: .rect(cornerRadius: 26))
+    }
+
+    /// Dark instead of milky for people who ask iOS for more contrast or less transparency.
+    private var fill: Color {
+        if contrast == .increased || reduceTransparency { return Color.black.opacity(0.5) }
+        return Color.white.opacity(isDeep ? 0.2 : 0.27)
     }
 }
 
@@ -221,15 +229,6 @@ extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
-
-    /// The quiet look of the start and the search, where you type.
-    func softPage() -> some View {
-        scrollContentBackground(.hidden)
-            .background {
-                LinearGradient(colors: [Color("SoftTop"), Color.page], startPoint: .top, endPoint: .center)
-                    .ignoresSafeArea()
-            }
-    }
 }
 
 /// A section title that stays readable on the colors.
@@ -248,6 +247,19 @@ struct GlassHeader: View {
 }
 
 // MARK: - Rings and bars
+
+/// A tiny ring next to a label. Its width says which of the big rings the label belongs to.
+struct RingMark: View {
+    let lineWidth: CGFloat
+
+    var body: some View {
+        Circle()
+            .stroke(Color.white, lineWidth: lineWidth)
+            .padding(lineWidth / 2)
+            .frame(width: 13, height: 13)
+            .accessibilityHidden(true)
+    }
+}
 
 /// A ring that shows how much is left, or how much is saved.
 struct MoneyRing: View {

@@ -38,7 +38,7 @@ struct TodayView: View {
                                     .fontWeight(.semibold)
                                     .lineLimit(1)
                                 Text("Otherwise it lowers all the days left this month.")
-                                    .font(.footnote)
+                                    .font(.footnote.weight(.medium))
                                     .foregroundStyle(Color.soft)
                             }
                         }
@@ -140,7 +140,8 @@ struct TodayView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 4)
         .padding(.bottom, 22)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(summary, month: month, tomorrow: tomorrow))
     }
 
     private func amounts(_ summary: DaySummary, month: MonthSummary) -> some View {
@@ -150,8 +151,11 @@ struct TodayView: View {
                     .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
             } else {
-                Text("Left today")
-                    .font(.subheadline.weight(.semibold))
+                HStack(spacing: 6) {
+                    RingMark(lineWidth: 4)
+                    Text("Left today")
+                }
+                .font(.subheadline.weight(.semibold))
             }
             Text(currency.string(summary.left))
                 .font(.system(size: 44, weight: .semibold))
@@ -168,11 +172,26 @@ struct TodayView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.default, value: month.left)
-            Text(month.left < 0 ? "Over this month’s limit" : "Left this month")
-                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 6) {
+                RingMark(lineWidth: 1.5)
+                Text(month.left < 0 ? "Over this month’s limit" : "Left this month")
+            }
+            .font(.subheadline.weight(.semibold))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.4)
+    }
+
+    /// For VoiceOver: every amount right after its name.
+    private func spoken(_ summary: DaySummary, month: MonthSummary, tomorrow: Int) -> String {
+        var sentences = [
+            "\(summary.left < 0 ? "Over today’s limit by" : "Left today:") \(currency.string(abs(summary.left)))",
+            "\(month.left < 0 ? "Over this month’s limit by" : "Left this month:") \(currency.string(abs(month.left)))",
+            note(summary),
+            "Tomorrow: \(currency.string(tomorrow))"
+        ]
+        if summary.extraLeft > 0 { sentences.append("\(currency.string(summary.extraLeft)) extra money") }
+        return sentences.joined(separator: ". ")
     }
 
     /// What you spent, or where today's amount comes from when it is more than the normal limit.
@@ -227,7 +246,7 @@ private struct MonthRow: View {
             }
             if endsToday && summary.left > 0 {
                 Text("The month ends today. What’s left becomes extra money.")
-                    .font(.footnote)
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.soft)
             }
         }
