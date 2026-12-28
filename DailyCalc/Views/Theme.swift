@@ -176,7 +176,8 @@ private struct GlassCard: View {
     /// Dark instead of milky for people who ask iOS for more contrast or less transparency.
     private var fill: Color {
         if contrast == .increased || reduceTransparency { return Color.black.opacity(0.5) }
-        return Color.white.opacity(isDeep ? 0.2 : 0.27)
+        // The glass itself adds about 17% white, so together this is the 28% of that player.
+        return Color.white.opacity(isDeep ? 0.1 : 0.13)
     }
 }
 

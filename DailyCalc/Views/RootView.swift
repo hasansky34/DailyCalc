@@ -69,14 +69,18 @@ private struct MainTabs: View {
         }
     }
 
-    /// A white disc with a teal +, so that the most used button stands out from the bar. The bar draws
-    /// symbols in one color unless they are images with colors of their own.
+    /// A white disc with the + cut out, so that the most used button stands out from the bar. It is drawn
+    /// as a picture because the bar gives symbols colors of its own.
     private static let addSymbol: UIImage = {
-        let teal = UIColor(red: 0, green: 0.4, blue: 0.37, alpha: 1)
-        let style = UIImage.SymbolConfiguration(pointSize: 34, weight: .semibold)
-            .applying(UIImage.SymbolConfiguration(paletteColors: [teal, .white]))
-        let symbol = UIImage(systemName: "plus.circle.fill", withConfiguration: style) ?? UIImage()
-        return symbol.withRenderingMode(.alwaysOriginal)
+        let size = CGSize(width: 40, height: 40)
+        let disc = UIGraphicsImageRenderer(size: size).image { context in
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+            context.cgContext.setBlendMode(.clear)
+            UIBezierPath(roundedRect: CGRect(x: 10, y: 18, width: 20, height: 4), cornerRadius: 2).fill()
+            UIBezierPath(roundedRect: CGRect(x: 18, y: 10, width: 4, height: 20), cornerRadius: 2).fill()
+        }
+        return disc.withRenderingMode(.alwaysOriginal)
     }()
 
     /// iOS 27 has a role for the separate round button. On iOS 26 the search role gives the same shape.
