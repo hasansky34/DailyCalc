@@ -52,8 +52,9 @@ struct TodayView: View {
                 .glassRows()
 
                 // One bar on its own says nothing, so the graph starts on the second day.
-                if today > ledger.startDay {
-                    Section { week(today) }
+                let known = ledger.knownDays(through: today).filter { $0.day > today - 7 }
+                if known.count > 1 {
+                    Section { week(known, today: today) }
                         .glassRows()
                 }
 
@@ -208,16 +209,15 @@ struct TodayView: View {
 
     // MARK: The week
 
-    private func week(_ today: Day) -> some View {
-        let days = ledger.days(through: today).suffix(7)
-        return VStack(alignment: .leading, spacing: 14) {
+    private func week(_ days: [DaySummary], today: Day) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             AmountRow {
                 Text("Last 7 days").font(.headline)
             } trailing: {
                 ChartKey(showsOver: days.contains { $0.left < 0 })
             }
             DayChart(
-                days: Array(days), places: (today - 6)...today, today: today, currency: currency, style: .week
+                days: days, places: (today - 6)...today, today: today, currency: currency, style: .week
             ) { path.append($0) }
                 .frame(height: 150)
         }

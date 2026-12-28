@@ -13,7 +13,7 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        let days = Dictionary(grouping: ledger.days(through: model.today)) { $0.day.month }
+        let days = Dictionary(grouping: ledger.knownDays(through: model.today)) { $0.day.month }
 
         NavigationStack(path: $path) {
             List {

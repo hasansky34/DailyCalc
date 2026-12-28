@@ -22,6 +22,7 @@ struct PurchaseView: View {
     @State private var draft: Purchase
     @State private var amountText: String
     @State private var addsMoney = false
+    @State private var pickedDate = false
     @State private var note = ""
     @State private var asksToDelete = false
     @State private var asksToDiscard = false
@@ -60,12 +61,14 @@ struct PurchaseView: View {
                             .submitLabel(.done)
                         if draft.shop.isEmpty && !recentShops.isEmpty { shopSuggestions }
                     }
-                    DatePicker("Date", selection: date, in: ledger.startDay.start...model.today.date, displayedComponents: .date)
+                    DatePicker("Date", selection: date, in: ledger.firstDay.start...model.today.date, displayedComponents: .date)
                 } footer: {
                     if addsMoney {
                         Text("Extra money doesn’t change today’s limit. It pays when you go over, and what’s left passes to the next month.")
                     } else if draft.amount == 0 {
                         Text("Enter an amount to save.")
+                    } else if original == nil && draft.day < ledger.startDay && ledger.unlistedBeforeStart > 0 {
+                        Text("This comes out of the \(currency.string(ledger.unlistedBeforeStart)) you entered as already spent, so it isn’t counted twice.")
                     }
                 }
 
@@ -119,6 +122,10 @@ struct PurchaseView: View {
                 }
             }
             .interactiveDismissDisabled(hasChanges)
+            // A new purchase is for today unless you chose a day, also when the app stayed open overnight.
+            .onChange(of: model.today) { _, today in
+                if original == nil && !pickedDate { draft.day = today }
+            }
             .onAppear {
                 if original == nil { focus = .amount }
             }
@@ -246,7 +253,10 @@ struct PurchaseView: View {
     }
 
     private var date: Binding<Date> {
-        Binding(get: { draft.day.date }, set: { draft.day = max(Day($0), ledger.startDay) })
+        Binding(get: { draft.day.date }, set: {
+            draft.day = max(Day($0), ledger.firstDay)
+            pickedDate = true
+        })
     }
 
     private var currency: Currency { ledger.currency }

@@ -59,18 +59,40 @@ extension Ledger {
         limits.last { $0.from <= day } ?? limits[0]
     }
 
+    /// The earliest day a purchase can have: the 1st of the month in which you started.
+    var firstDay: Day { startDay.month.firstDay }
+
+    /// What you entered at the start as already spent, minus the purchases you added for those days since.
+    var unlistedBeforeStart: Int {
+        var listed = 0
+        for purchase in purchases where purchase.day < startDay {
+            for (offset, part) in equalParts(purchase.charged, over: purchase.splitDays).enumerated()
+            where purchase.day + offset < startDay {
+                listed += part
+            }
+        }
+        return max(spentBeforeStart - listed, 0)
+    }
+
+    /// The days to show. A day before the start only counts when you added something to it.
+    func knownDays(through end: Day) -> [DaySummary] {
+        days(through: end).filter { day in
+            day.day >= startDay || day.spent > 0 || addedMoney.contains { $0.day == day.day }
+        }
+    }
+
     /// Works out every day from the first one to `end`. Each morning, what is left of the month is divided
     /// by the days left. Days after today assume that you buy nothing more.
     func days(through end: Day) -> [DaySummary] {
-        guard end >= startDay else { return [] }
-        let count = end - startDay + 1
+        guard end >= firstDay else { return [] }
+        let count = end - firstDay + 1
         var spent = Array(repeating: 0, count: count)
         var returned = spent
         var movedOut = spent
         var extraIn = spent
 
         func add(_ amount: Int, on day: Day, to list: inout [Int]) {
-            let index = day - startDay
+            let index = day - firstDay
             if index < count { list[max(index, 0)] += amount }
         }
 
@@ -83,11 +105,11 @@ extension Ledger {
         for item in goalReturns { add(item.amount, on: item.day, to: &returned) }
         for item in addedMoney { add(item.amount, on: item.day, to: &extraIn) }
 
-        var used = spentBeforeStart
+        var used = unlistedBeforeStart
         var extra = 0
-        var lastDay = startDay.month.lastDay
+        var lastDay = firstDay.month.lastDay
         return (0..<count).map { index in
-            let day = startDay + index
+            let day = firstDay + index
             if day > lastDay {
                 lastDay = day.month.lastDay
                 used = 0
@@ -116,7 +138,7 @@ extension Ledger {
     }
 
     func summary(of month: Month, today: Day) -> MonthSummary {
-        var spent = month == startDay.month ? spentBeforeStart : 0
+        var spent = month == startDay.month ? unlistedBeforeStart : 0
         for purchase in purchases {
             for (offset, part) in equalParts(purchase.charged, over: purchase.splitDays).enumerated() {
                 let day = purchase.day + offset

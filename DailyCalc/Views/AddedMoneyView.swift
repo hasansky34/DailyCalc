@@ -56,7 +56,7 @@ struct AddedMoneyView: View {
                     MoneyField(title: "Amount", amount: $draft.amount, currency: ledger.currency)
                     TextField("Note, like Gift", text: $draft.note)
                         .submitLabel(.done)
-                    DatePicker("Date", selection: date, in: ledger.startDay.start...model.today.date, displayedComponents: .date)
+                    DatePicker("Date", selection: date, in: ledger.firstDay.start...model.today.date, displayedComponents: .date)
                 } footer: {
                     if draft.amount == 0 { Text("Enter an amount to save.") }
                 }
@@ -88,7 +88,7 @@ struct AddedMoneyView: View {
     }
 
     private var date: Binding<Date> {
-        Binding(get: { draft.day.date }, set: { draft.day = max(Day($0), ledger.startDay) })
+        Binding(get: { draft.day.date }, set: { draft.day = max(Day($0), ledger.firstDay) })
     }
 
     private func save() {
