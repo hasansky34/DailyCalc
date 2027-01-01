@@ -148,9 +148,12 @@ struct TodayView: View {
     private func amounts(_ summary: DaySummary, month: MonthSummary) -> some View {
         VStack(spacing: 2) {
             if summary.left < 0 {
-                Label("Over today’s limit", systemImage: "exclamationmark.triangle.fill")
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline.weight(.semibold))
+                // Not a Label, because a list leaves a wide gap after its icon.
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text("Over today’s limit")
+                }
+                .font(.subheadline.weight(.semibold))
             } else {
                 HStack(spacing: 6) {
                     RingMark(lineWidth: 4)
@@ -219,7 +222,7 @@ struct TodayView: View {
             DayChart(
                 days: days, places: (today - 6)...today, today: today, currency: currency, style: .week
             ) { path.append($0) }
-                .frame(height: 150)
+                .frame(height: 176)
         }
         .padding(.vertical, 6)
     }

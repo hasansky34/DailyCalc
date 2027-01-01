@@ -34,6 +34,15 @@ struct DayChart: View {
                     // White would vanish on the yellow of a day that went over.
                     .foregroundStyle(day.left < 0 ? Color.black.opacity(0.6) : Color.white.opacity(0.7))
                     .accessibilityHidden(true)
+                if style == .week {
+                    // An invisible point that carries the amount, above both the bar and the limit line.
+                    PointMark(
+                        x: .value("Day", day.day.description),
+                        y: .value("Left", units(max(day.spent, day.available))))
+                        .symbolSize(0)
+                        .annotation(position: .top, spacing: 5) { leftover(day) }
+                        .accessibilityHidden(true)
+                }
             }
             if let expected {
                 ForEach(daysToCome, id: \.self) { day in
@@ -106,6 +115,18 @@ struct DayChart: View {
         .foregroundStyle(day == today ? Color.white : Color.soft)
     }
 
+    /// "+10" for money left from the day, "-10" for money spent over its limit.
+    private func leftover(_ day: DaySummary) -> some View {
+        let rounded = currency.whole(abs(day.left) + currency.unit / 2)
+        let sign = rounded == "0" ? "" : day.left < 0 ? "-" : "+"
+        return Text(sign + rounded)
+            .font(.footnote.weight(.bold))
+            .monospacedDigit()
+            .foregroundStyle(Color.white)
+            .fixedSize()
+            .accessibilityHidden(true)
+    }
+
     private func color(_ day: DaySummary) -> Color {
         if day.left < 0 { return .alert }
         return style == .week && day.day != today ? .white.opacity(0.65) : .white
@@ -113,7 +134,9 @@ struct DayChart: View {
 
     private func description(_ day: DaySummary) -> String {
         let text = "\(currency.string(day.spent)) spent of \(currency.string(day.available))"
-        return day.left < 0 ? "\(text), over the limit" : text
+        return day.left < 0
+            ? "\(text), \(currency.string(-day.left)) over the limit"
+            : "\(text), \(currency.string(day.left)) left"
     }
 
     private func units(_ amount: Int) -> Double { Double(amount) / Double(currency.unit) }
@@ -134,7 +157,8 @@ struct DayChart: View {
 
     private var top: Double {
         let amounts = days.flatMap { [$0.spent, $0.available] } + [expected ?? 0]
-        return max(units(amounts.max() ?? 0) * 1.08, 1)
+        // A week needs room for the amounts above the bars.
+        return max(units(amounts.max() ?? 0) * (style == .week ? 1.25 : 1.08), 1)
     }
 }
 
